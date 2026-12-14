@@ -1,0 +1,33 @@
+# Datasets
+data/raw/
+data/archive/
+data/processed/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Credentials
+.env
+.env.*
+!.env.example
+
+# Generated files
+outputs/
+logs/
+*.log
+
+# Spark and Hive
+spark-warehouse/
+metastore_db/
+derby.log/
+checkpoint/
+*.crc
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
