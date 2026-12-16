@@ -18,13 +18,17 @@ def resolve_location(ors, location, *, country=None, budget=None):
     return matches.places[0].coordinates
 
 
-def drive(ors, locations, *, country=None):
+def drive(ors, locations, *, country=None, budget=None):
     """Route through input locations in the given order."""
     if not 2 <= len(locations) <= 50:
         raise ValueError("A driving route requires 2–50 locations")
-    return ors.directions([resolve_location(ors, location, country=country) for location in locations])
+    points = [resolve_location(ors, location, country=country, budget=budget) for location in locations]
+    return ors.directions(points) if budget is None else ors.directions(points, budget=budget)
 
 
-def discover_corridor(nlr, route, *, distance_miles=2, limit=20, filters=StationFilters()):
+def discover_corridor(nlr, route, *, distance_miles=2, limit=20, filters=StationFilters(), budget=None):
     """Find registry stations near the actual driving geometry."""
-    return nlr.along_route(route.geometry, distance_miles=distance_miles, limit=limit, filters=filters)
+    options = dict(distance_miles=distance_miles, limit=limit, filters=filters)
+    if budget is not None:
+        options["budget"] = budget
+    return nlr.along_route(route.geometry, **options)

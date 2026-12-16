@@ -7,7 +7,7 @@ from itertools import zip_longest
 from .http import ProviderError, RequestBudget
 from .itinerary import Candidate, Itinerary, evaluate
 from .nlr import StationFilters
-from .schemas import RoadLeg, numeric
+from .schemas import RoadLeg, Station, numeric
 from .service import resolve_location
 from .vehicle import TripEnergy, meets_energy, trip_energy
 
@@ -48,6 +48,12 @@ class PlanResult:
     duplicates_removed: int
     matrix_candidates: int
     requests: dict
+
+
+@dataclass(frozen=True)
+class JourneyWithStations:
+    plan: PlanResult
+    stations: tuple[Station, ...]
 
 
 def corridor_sections(route, requested):
@@ -190,14 +196,21 @@ def find_paths(vehicle, points, candidates, edges, route, options, issues):
 
 def plan_journey(nlr, ors, origin, destination, vehicle, *, options=PlanOptions(), budget=None, country=None):
     """Return only road-validated recommendations. Default budget permits cache hits only."""
+    return plan_with_stations(nlr, ors, origin, destination, vehicle,
+                              options=options, budget=budget, country=country).plan
+
+
+def plan_with_stations(nlr, ors, origin, destination, vehicle, *, options=PlanOptions(), budget=None, country=None):
+    """Carry original registry rows for recommended stops through without extra requests."""
     budget = RequestBudget() if budget is None else budget
     issues, errors = set(), []
     direct = None
     registry_records = duplicates = candidate_count = 0
 
-    def result(status, itineraries=()):
-        return PlanResult(status, direct, tuple(itineraries), tuple(sorted(issues)), tuple(errors),
+    def result(status, itineraries=(), stations=()):
+        plan = PlanResult(status, direct, tuple(itineraries), tuple(sorted(issues)), tuple(errors),
                           registry_records, duplicates, candidate_count, budget.counts())
+        return JourneyWithStations(plan, tuple(stations))
 
     try:
         start = resolve_location(ors, origin, country=country, budget=budget)
@@ -250,5 +263,8 @@ def plan_journey(nlr, ors, origin, destination, vehicle, *, options=PlanOptions(
         verified.append(itinerary)
     if verified:
         verified.sort(key=lambda item: (item.score_s, tuple(stop.station_id for stop in item.stops)))
-        return result("feasible", verified[:options.alternatives + 1])
+        itineraries = verified[:options.alternatives + 1]
+        retained = {stop.station_id for itinerary in itineraries for stop in itinerary.stops}
+        return result("feasible", itineraries,
+                      (candidate.station for candidate in candidates if candidate.station.station_id in retained))
     return result("insufficient_data" if issues else "infeasible")

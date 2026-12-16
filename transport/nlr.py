@@ -105,15 +105,15 @@ class NlrClient(JsonClient):
                          "X-Api-Key", api_key("NLR_API_KEY") if key is None else key,
                          cache_seconds=cache_seconds, **options)
 
-    def nearby(self, longitude, latitude, *, radius_miles=5, limit=20, filters=StationFilters()):
+    def nearby(self, longitude, latitude, *, radius_miles=5, limit=20, filters=StationFilters(), budget=None):
         longitude = numeric(longitude, -180, 180)
         latitude = numeric(latitude, -90, 90)
         query = dict(filters.parameters(), longitude=longitude, latitude=latitude,
                      radius=numeric(radius_miles, 0, 500), limit=count(limit, 1))
-        (stations, total), source = self.request("nearby", "/nearest.json", station_list, query=query)
+        (stations, total), source = self.request("nearby", "/nearest.json", station_list, query=query, budget=budget)
         return StationSearch(stations, total, source)
 
-    def details(self, station_id):
+    def details(self, station_id, *, budget=None):
         count(station_id, 1)
 
         def parse(response):
@@ -124,7 +124,7 @@ class NlrClient(JsonClient):
                 raise ProviderError(self.provider, "details", "not_an_ev_station")
             return station(record)
 
-        result, source = self.request("details", f"/{station_id}.json", parse)
+        result, source = self.request("details", f"/{station_id}.json", parse, budget=budget)
         return StationDetail(result, source)
 
     def along_route(self, geometry, *, distance_miles=2, limit=20, filters=StationFilters(), budget=None):
