@@ -1,0 +1,313 @@
+{
+  "synthetic": true,
+  "endpoints": [
+    [0, 0],
+    [3.5, 0]
+  ],
+  "replies": {
+    "directions": [
+      {
+        "coordinates": [
+          [0, 0],
+          [3.5, 0]
+        ],
+        "response": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                  [0, 0],
+                  [1, 0],
+                  [2, 0],
+                  [2.2, 0],
+                  [3.5, 0]
+                ]
+              },
+              "properties": {
+                "summary": {
+                  "distance": 350000,
+                  "duration": 17500
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "along_route": [
+      {
+        "response": {
+          "total_results": 3,
+          "fuel_stations": [
+            {
+              "id": 101,
+              "station_name": "Synthetic station 101",
+              "fuel_type_code": "ELEC",
+              "longitude": 1,
+              "latitude": 0,
+              "country": "US",
+              "access_code": "public",
+              "restricted_access": false,
+              "status_code": "E",
+              "distance": 0.2,
+              "ev_connector_types": [
+                "J1772COMBO"
+              ],
+              "ev_pricing": "$0.30/kWh",
+              "ev_charging_units": [
+                {
+                  "charging_level": "dc_fast",
+                  "port_count": 1,
+                  "connectors": {
+                    "J1772COMBO": {
+                      "port_count": 1,
+                      "power_kw": 55
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 102,
+              "station_name": "Synthetic station 102",
+              "fuel_type_code": "ELEC",
+              "longitude": 2,
+              "latitude": 0,
+              "country": "US",
+              "access_code": "public",
+              "restricted_access": false,
+              "status_code": "E",
+              "distance": 0.2,
+              "ev_connector_types": [
+                "J1772COMBO"
+              ],
+              "ev_pricing": "Free",
+              "ev_charging_units": [
+                {
+                  "charging_level": "dc_fast",
+                  "port_count": 1,
+                  "connectors": {
+                    "J1772COMBO": {
+                      "port_count": 1,
+                      "power_kw": 75
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 103,
+              "station_name": "Synthetic station 103",
+              "fuel_type_code": "ELEC",
+              "longitude": 2.2,
+              "latitude": 0,
+              "country": "US",
+              "access_code": "public",
+              "restricted_access": false,
+              "status_code": "E",
+              "distance": 0.2,
+              "ev_connector_types": [
+                "J1772COMBO"
+              ],
+              "ev_pricing": null,
+              "ev_charging_units": [
+                {
+                  "charging_level": "dc_fast",
+                  "port_count": 1,
+                  "connectors": {
+                    "J1772COMBO": {
+                      "port_count": 1,
+                      "power_kw": 100
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "matrix": [
+      {
+        "coordinates": [
+          [0, 0],
+          [1, 0],
+          [2, 0],
+          [2.2, 0],
+          [3.5, 0]
+        ],
+        "response": {
+          "distances": [
+            [
+              0,
+              120000,
+              230000,
+              245000,
+              350000
+            ],
+            [
+              125000,
+              0,
+              110000,
+              128000,
+              232000
+            ],
+            [
+              230000,
+              112000,
+              0,
+              24000,
+              120000
+            ],
+            [
+              248000,
+              130000,
+              24000,
+              0,
+              108000
+            ],
+            [
+              352000,
+              233000,
+              122000,
+              109000,
+              0
+            ]
+          ],
+          "durations": [
+            [
+              0,
+              6000,
+              11500,
+              12250,
+              17500
+            ],
+            [
+              6250,
+              0,
+              5500,
+              6400,
+              11600
+            ],
+            [
+              11500,
+              5600,
+              0,
+              1200,
+              6000
+            ],
+            [
+              12400,
+              6500,
+              1200,
+              0,
+              5400
+            ],
+            [
+              17600,
+              11650,
+              6100,
+              5450,
+              0
+            ]
+          ]
+        }
+      }
+    ],
+    "route_legs": [
+      {
+        "coordinates": [
+          [0, 0],
+          [1, 0],
+          [2, 0],
+          [3.5, 0]
+        ],
+        "response": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                  [0, 0],
+                  [1, 0],
+                  [2, 0],
+                  [3.5, 0]
+                ]
+              },
+              "properties": {
+                "summary": {
+                  "distance": 355000,
+                  "duration": 17750
+                },
+                "segments": [
+                  {
+                    "distance": 122000,
+                    "duration": 6100
+                  },
+                  {
+                    "distance": 112000,
+                    "duration": 5600
+                  },
+                  {
+                    "distance": 121000,
+                    "duration": 6050
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "coordinates": [
+          [0, 0],
+          [1, 0],
+          [2.2, 0],
+          [3.5, 0]
+        ],
+        "response": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                  [0, 0],
+                  [1, 0],
+                  [2.2, 0],
+                  [3.5, 0]
+                ]
+              },
+              "properties": {
+                "summary": {
+                  "distance": 361000,
+                  "duration": 18050
+                },
+                "segments": [
+                  {
+                    "distance": 122000,
+                    "duration": 6100
+                  },
+                  {
+                    "distance": 130000,
+                    "duration": 6500
+                  },
+                  {
+                    "distance": 109000,
+                    "duration": 5450
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

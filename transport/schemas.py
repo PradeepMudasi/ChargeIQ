@@ -128,6 +128,19 @@ class DrivingRoute:
 
 
 @dataclass(frozen=True)
+class RoadLeg:
+    distance_m: float
+    duration_s: float
+
+
+@dataclass(frozen=True)
+class RoutedLegs:
+    legs: tuple[RoadLeg, ...]
+    source: Source
+    attribution: str
+
+
+@dataclass(frozen=True)
 class DistanceMatrix:
     distances_m: tuple[tuple[float | None, ...], ...]
     durations_s: tuple[tuple[float | None, ...], ...]

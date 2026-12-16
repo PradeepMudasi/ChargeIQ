@@ -1,7 +1,7 @@
 """HeiGIT geocoding, driving and distance matrix client."""
 
 from .http import JsonClient, api_key
-from .schemas import (DistanceMatrix, DrivingRoute, GeocodedPlace, Geocoding, array,
+from .schemas import (DistanceMatrix, DrivingRoute, GeocodedPlace, Geocoding, RoadLeg, RoutedLegs, array,
                       numeric, optional, point, positions)
 
 ATTRIBUTION = "© openrouteservice by HeiGIT | Data from OpenStreetMap"
@@ -42,6 +42,20 @@ def driving_route(response):
             numeric(summary["distance"]), numeric(summary["duration"]))
 
 
+def routed_legs(response, expected):
+    segments = array(features(response)[0]["properties"]["segments"])
+    if len(segments) != expected:
+        raise ValueError("Unexpected number of route segments")
+    legs = tuple(RoadLeg(numeric(segment["distance"]), numeric(segment["duration"])) for segment in segments)
+    _, distance, duration = driving_route(response)
+    # ORS rounds the summary and each segment independently.
+    tolerance = 0.11 * len(legs)
+    if (abs(sum(leg.distance_m for leg in legs) - distance) > tolerance
+            or abs(sum(leg.duration_s for leg in legs) - duration) > tolerance):
+        raise ValueError("Route segments do not reconcile to the summary")
+    return legs
+
+
 def matrix_values(values, rows, columns):
     values = array(values)
     if len(values) != rows or any(len(array(row)) != columns for row in values):
@@ -61,23 +75,32 @@ class OrsClient(JsonClient):
         super().__init__("HeiGIT/ORS", "https://api.heigit.org", "Authorization",
                          api_key("ORS_API_KEY") if key is None else key, cache_seconds=cache_seconds, **options)
 
-    def geocode(self, text, *, limit=5, country=None):
+    def geocode(self, text, *, limit=5, country=None, budget=None):
         if not isinstance(text, str) or not text.strip() or type(limit) is not int or not 1 <= limit <= 40:
             raise ValueError("Expected a place name or address and a result limit of 1–40")
         query = {"text": text.strip(), "size": limit}
         if country:
             query["boundary.country"] = country
-        result, source = self.request("geocode", "/pelias/v1/search", geocoded, query=query, cache=False)
+        result, source = self.request("geocode", "/pelias/v1/search", geocoded, query=query, cache=False,
+                                      budget=budget)
         return Geocoding(result, source, ATTRIBUTION)
 
-    def directions(self, coordinates):
+    def directions(self, coordinates, *, budget=None):
         points = positions(coordinates, maximum=50)
         payload = {"coordinates": points, "instructions": False, "units": "m"}
         result, source = self.request("directions", ROUTING + "/directions/driving-car/geojson",
-                                      driving_route, payload=payload, accept="application/geo+json")
+                                      driving_route, payload=payload, accept="application/geo+json", budget=budget)
         return DrivingRoute(*result, source, ATTRIBUTION)
 
-    def matrix(self, coordinates, *, sources=None, destinations=None):
+    def route_legs(self, coordinates, *, budget=None):
+        points = positions(coordinates, maximum=50)
+        payload = {"coordinates": points, "instructions": True, "units": "m"}
+        legs, source = self.request("route_legs", ROUTING + "/directions/driving-car/geojson",
+                                    lambda response: routed_legs(response, len(points) - 1),
+                                    payload=payload, accept="application/geo+json", budget=budget)
+        return RoutedLegs(legs, source, ATTRIBUTION)
+
+    def matrix(self, coordinates, *, sources=None, destinations=None, budget=None):
         points = positions(coordinates, minimum=1)
         origins = indices(sources, len(points))
         targets = indices(destinations, len(points))
@@ -91,5 +114,5 @@ class OrsClient(JsonClient):
                          for key in ("distances", "durations"))
 
         (distances, durations), source = self.request(
-            "matrix", ROUTING + "/matrix/driving-car", parse, payload=payload)
+            "matrix", ROUTING + "/matrix/driving-car", parse, payload=payload, budget=budget)
         return DistanceMatrix(distances, durations, origins, targets, source, ATTRIBUTION)

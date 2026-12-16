@@ -127,12 +127,13 @@ class NlrClient(JsonClient):
         result, source = self.request("details", f"/{station_id}.json", parse)
         return StationDetail(result, source)
 
-    def along_route(self, geometry, *, distance_miles=2, limit=20, filters=StationFilters()):
+    def along_route(self, geometry, *, distance_miles=2, limit=20, filters=StationFilters(), budget=None):
         if not isinstance(geometry, dict) or geometry.get("type") != "LineString":
             raise ValueError("Expected a GeoJSON LineString")
         coordinates = positions(geometry.get("coordinates"))
         line = ",".join(f"{longitude:.8f} {latitude:.8f}" for longitude, latitude in coordinates)
         form = dict(filters.parameters(), route=f"LINESTRING({line})",
                     distance=numeric(distance_miles, 0, 100), limit=count(limit, 1))
-        (stations, total), source = self.request("along_route", "/nearby-route.json", station_list, form=form)
+        (stations, total), source = self.request("along_route", "/nearby-route.json", station_list,
+                                                form=form, budget=budget)
         return StationSearch(stations, total, source)

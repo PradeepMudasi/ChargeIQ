@@ -5,11 +5,14 @@ from .nlr import StationFilters
 from .schemas import point
 
 
-def resolve_location(ors, location, *, country=None):
+def resolve_location(ors, location, *, country=None, budget=None):
     """Resolve a text query or validate a longitude, latitude pair."""
     if not isinstance(location, str):
         return point(location)
-    matches = ors.geocode(location, limit=1, country=country)
+    if budget is None:
+        matches = ors.geocode(location, limit=1, country=country)
+    else:
+        matches = ors.geocode(location, limit=1, country=country, budget=budget)
     if not matches.places:
         raise ProviderError(ors.provider, "geocode", "no_match")
     return matches.places[0].coordinates

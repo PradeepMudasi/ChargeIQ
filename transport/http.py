@@ -29,6 +29,29 @@ class ProviderError(Exception):
                     status=self.status, retry_after_seconds=self.retry_after)
 
 
+class RequestBudget:
+    """Count HTTP attempts across providers, including retries and failures."""
+
+    def __init__(self, total=0, *, nlr=0, ors=0):
+        if any(type(limit) is not int or not 0 <= limit <= 100 for limit in (total, nlr, ors)):
+            raise ValueError("Request budgets must be integers from 0 to 100")
+        self._total = total
+        self._limits = {"AFDC/NLR": nlr, "HeiGIT/ORS": ors}
+        self._counts = dict.fromkeys(self._limits, 0)
+        self._lock = Lock()
+
+    def take(self, provider, operation):
+        with self._lock:
+            if (sum(self._counts.values()) >= self._total
+                    or self._counts[provider] >= self._limits[provider]):
+                raise ProviderError(provider, operation, "request_budget_exhausted")
+            self._counts[provider] += 1
+
+    def counts(self):
+        with self._lock:
+            return {**self._counts, "total": sum(self._counts.values())}
+
+
 def api_key(name):
     """Read only the requested variable. Environment values take precedence."""
     if name in os.environ:
@@ -88,7 +111,7 @@ class JsonClient:
         self.clock = clock
 
     def request(self, operation, path, parse, *, query=None, form=None, payload=None,
-                accept="application/json", cache=True):
+                accept="application/json", cache=True, budget=None):
         def error(code, **kwargs):
             return ProviderError(self.provider, operation, code, **kwargs)
 
@@ -114,6 +137,8 @@ class JsonClient:
                 return parse(json.loads(entry[1])), Source(self.provider, entry[2], True)
         request = Request(url, data=body, headers=headers)
         for attempt in range(self.attempts):
+            if budget is not None:
+                budget.take(self.provider, operation)
             with self._lock:
                 self.request_count += 1
             try:
