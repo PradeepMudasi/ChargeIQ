@@ -1,0 +1,40 @@
+{
+  "year": 2019,
+  "capacity": {
+    "existing_ports": 55,
+    "open_hours_per_day": 16,
+    "delivered_power_kw_per_port": 7,
+    "utilization_target": 0.65,
+    "grid_to_vehicle_efficiency": 0.90
+  },
+  "scenarios": [
+    {"name": "Lower demand", "demand_multiplier": 0.75, "duration_multiplier": 0.9, "energy_multiplier": 0.9},
+    {"name": "Growth with existing capacity", "demand_multiplier": 2.00, "duration_multiplier": 1.10, "energy_multiplier": 1.15},
+    {"name": "Growth with 12 added ports", "demand_multiplier": 2.00, "duration_multiplier": 1.10, "energy_multiplier": 1.15, "added_ports": 12},
+    {"name": "Growth with 24 added ports", "demand_multiplier": 2.00, "duration_multiplier": 1.10, "energy_multiplier": 1.15, "added_ports": 24}
+  ],
+  "economics": {
+    "currency": "USD",
+    "installation_per_added_port": 12000,
+    "fixed_installation": 10000,
+    "electricity_per_grid_kwh": 0.18,
+    "annual_maintenance_per_port": 325,
+    "annual_fixed_maintenance": 4000,
+    "tariff_per_delivered_kwh": 0.35
+  },
+  "emissions": {
+    "grid_kg_co2e_per_input_kwh": 0.25,
+    "displaced_kg_co2e_per_delivered_kwh": 0.55,
+    "displacement_fraction": 0.80
+  },
+  "stress": {
+    "demand": [0.90, 1.10],
+    "duration": [0.95, 1.05],
+    "energy": [0.90, 1.10]
+  },
+  "ranking": {
+    "evidence": {"min_device_days": 30, "min_sessions": 0, "min_nearby_sites": 0, "require_matched_trend": true},
+    "perturbation": 0.25,
+    "top_k": 5
+  }
+}
