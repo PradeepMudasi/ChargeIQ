@@ -1,0 +1,51 @@
+.workspace-map, .workspace-map > .workspace-map-canvas { position: absolute; inset: 0; }
+.workspace-map .maplibregl-ctrl-group { background: #151e23; box-shadow: 0 0 0 1px #465c62; }
+.workspace-map .maplibregl-ctrl-group button + button { border-top-color: #465c62; }
+.workspace-map .maplibregl-ctrl-icon { filter: invert(1); }
+.workspace-map .maplibregl-ctrl.maplibregl-ctrl-attrib { color: #e0e9e9; background: #121c21ed; font-size: 11px; }
+.workspace-map .maplibregl-ctrl .maplibregl-ctrl-attrib-inner a { color: inherit; }
+.workspace-map .maplibregl-ctrl-scale { color: #e0e9e9; background: #121c21e8; border-color: #9aafae; }
+.workspace-basemap-control {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  max-width: calc(100% - 2rem);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.35rem;
+  color: #e0e9e9;
+  text-align: right;
+}
+.workspace-basemap-control label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid #4a6267;
+  border-radius: 0.35rem;
+  background: #121c21;
+  color: var(--color-electric);
+}
+.workspace-basemap-control select { color: #e0e9e9; font-size: 0.75rem; cursor: pointer; }
+.workspace-basemap-control select option { background: #121c21; }
+.workspace-basemap-control p {
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+  background: #121c21;
+  font-size: 0.65rem;
+}
+@media (max-width: 700px) {
+  .workspace-basemap-control {
+    top: auto;
+    bottom: 2.65rem;
+    right: 3.1rem;
+    max-width: calc(100% - 8.5rem);
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+}

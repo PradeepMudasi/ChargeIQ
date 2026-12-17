@@ -4,7 +4,6 @@ import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import atlasUrl from 'world-atlas/countries-50m.json?url';
 
-export const customMapStyle = import.meta.env.VITE_STATION_MAP_STYLE_URL?.trim() || undefined;
 export const detailGridId = 'chargeiq-detail-grid';
 
 const graticule: FeatureCollection<LineString> = {

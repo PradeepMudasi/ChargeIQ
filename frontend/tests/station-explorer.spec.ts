@@ -21,15 +21,29 @@ const test = base.extend<{ externalRequests: string[] }>({
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
 const explorer = '/drive/stations';
+const streetStyle = 'https://tiles.openfreemap.org/styles/dark';
+const tileFailureStyle = {
+  version: 8,
+  sources: { street: { type: 'raster', tiles: ['https://tiles.openfreemap.org/test/{z}/{x}/{y}.png'], tileSize: 256 } },
+  layers: [{ id: 'street', type: 'raster', source: 'street' }],
+};
 const apiOrigin = 'http://127.0.0.1:8000/api/v1';
 const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type' };
 
 test.beforeEach(async ({ page }) => {
   await page.route(`${apiOrigin}/intelligence/stations?**`, (route) => route.fulfill({ json: archivePage, headers: cors }));
+  await page.route(streetStyle, (route) => route.fulfill({ headers: cors, json: {
+    version: 8,
+    center: [0, 0], zoom: 1,
+    sources: { roads: { type: 'geojson', attribution: 'Test street tiles', data: { type: 'FeatureCollection', features: [] } } },
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#191b20' } },
+      { id: 'roads', type: 'line', source: 'roads' }],
+  } }));
 });
 
 test('searches the archive by coordinates, filters observed equipment, and selects a map marker', async ({ page }) => {
   await page.goto(explorer);
+  await page.getByRole('combobox', { name: 'Basemap' }).selectOption('offline');
   await expect(page.getByText('Offline basemap', { exact: true })).toBeVisible();
   await expect(page.getByText('3 stations', { exact: true })).toBeVisible();
 
@@ -58,6 +72,59 @@ test('searches the archive by coordinates, filters observed equipment, and selec
   await page.getByRole('button', { name: 'Collapse search panel' }).click();
   await expect(page.getByRole('button', { name: 'Expand search panel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeHidden();
+});
+
+test('switches basemaps without moving the viewport or losing a selected marker', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(explorer);
+  await expect(page.getByText('Street basemap', { exact: true })).toBeVisible();
+  await expect(page.getByText('Test street tiles')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Station, city or coordinates' }).fill('Depot');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /Depot Archive/ }).click();
+  const canvas = page.locator('.maplibregl-canvas');
+  const originalCanvas = await canvas.elementHandle();
+  const scale = page.locator('.maplibregl-ctrl-scale');
+  const initialScale = await scale.textContent();
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(scale).not.toHaveText(initialScale!);
+  const zoomedScale = await scale.textContent();
+  const center = page.getByRole('textbox', { name: 'Station, city or coordinates' });
+  await page.getByRole('button', { name: 'Use map center' }).click();
+  const savedCenter = await center.inputValue();
+
+  for (const mode of ['offline', 'street']) {
+    await page.getByRole('combobox', { name: 'Basemap' }).selectOption(mode);
+    await expect(page.getByText(mode === 'street' ? 'Street basemap' : 'Offline basemap', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Depot Archive' })).toBeVisible();
+    await expect(scale).toHaveText(zoomedScale!);
+    await page.getByRole('button', { name: 'Use map center' }).click();
+    await expect(center).toHaveValue(savedCenter);
+    expect(await originalCanvas?.evaluate((node) => node.isConnected)).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Close station details' }).click();
+  const bounds = (await canvas.boundingBox())!;
+  const x = bounds.x + bounds.width / 2 + 72.5;
+  const y = bounds.y + bounds.height / 2;
+  let movement = 0;
+  await expect.poll(async () => {
+    await page.mouse.move(x + (movement++ % 2), y);
+    return canvas.evaluate((node) => node.style.cursor);
+  }).toBe('pointer');
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('heading', { name: 'Depot Archive' })).toBeVisible();
+});
+
+test('falls back to the offline basemap when a street tile fails', async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/test/**', (route) => route.abort('internetdisconnected'));
+  await page.route(streetStyle, (route) => route.fulfill({ headers: cors, json: tileFailureStyle }));
+  await page.goto(explorer);
+  await expect(page.getByText('Street map unavailable. Using offline basemap.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Basemap' })).toHaveValue('offline');
+  await expect(page.getByText('Natural Earth · offline basemap')).toBeVisible();
+  await page.getByRole('button', { name: /Library Archive/ }).click();
+  await expect(page.getByRole('heading', { name: 'Library Archive' })).toBeVisible();
 });
 
 test('zooms into a cluster when it is selected', async ({ page }) => {
@@ -161,7 +228,7 @@ test('keeps the map usable on mobile with the archive and homepage navigation', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(explorer);
   await expect(page.getByRole('heading', { name: 'Station explorer' })).toBeVisible();
-  await expect(page.getByText('Offline basemap', { exact: true })).toBeVisible();
+  await expect(page.getByText('Street basemap', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: /Library Archive/ }).click();
   await expect(page.getByRole('heading', { name: 'Library Archive' })).toBeVisible();

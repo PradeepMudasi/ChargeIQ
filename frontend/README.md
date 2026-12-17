@@ -29,13 +29,17 @@ The [Station Explorer](/drive/stations) starts in **Historical archive**. It rea
 
 **External registry** submits explicit searches to `POST /drive/stations/nearby` and loads `GET /drive/stations/{station_id}` after the user selects a listing. Place text requires the backend geocoder as well as the registry. Coordinate searches require only the registry. Filters use the backend connector and charging level codes. A selected vehicle preset limits the returned list to reported connector matches. Connector and charging level filters operate at listing level, so they cannot confirm a particular port's connector and speed. Registry labels and separately identified archive matches do not establish live availability, pricing, or charging speed.
 
-### Offline basemap and configuration
+### Basemap provider and configuration
 
-The default basemap loads bundled Natural Earth 1:50m land and boundaries from the frontend. It includes no street-level tiles, routing, or address lookup. Pan, zoom, clustering, the results list, and archive details work without an internet connection when FastAPI and the snapshot are available locally. The map includes Natural Earth attribution. [World Atlas source and license](https://github.com/topojson/world-atlas)
+**Street map** uses OpenFreeMap Dark by default. The public instance permits personal and commercial use without registration, an API key, a subscription, or a published request quota. It has no SLA. Keep OpenMapTiles and OpenStreetMap attribution visible. ChargeIQ displays the provider's style-source attribution in the map and makes no offline downloads or tile prefetches. OpenFreeMap restricts automated collection and sets limits for explicitly initiated offline downloads. [OpenFreeMap usage and attribution](https://openfreemap.org/) · [Terms of service](https://openfreemap.org/tos/)
 
-Set `VITE_STATION_MAP_STYLE_URL` before starting Vite or building to use another MapLibre style JSON. Configure the tile provider in the style's `sources` and supply the attribution required for each source. Verify that the hosting terms allow the application's intended traffic and that CORS permits the style and its tiles, sprites, and glyphs. ChargeIQ configures no external tile provider and requires no tile credentials. The explorer falls back to its bundled basemap if a configured style reports a load error. [MapLibre style sources](https://maplibre.org/maplibre-style-spec/sources/)
+CARTO Dark Matter requires a CARTO-issued key even on its free tiers. The free monthly limits are 5 million requests for non-commercial use and 1 million for commercial use. CARTO requires visible CARTO and OpenStreetMap credit and restricts bulk extraction, server-side proxying and caching, and real-time navigation. [CARTO Basemaps Terms](https://carto.com/legal/basemap-terms/)
 
-Verification captures use the local archive with providers disabled. [Desktop](verification/station-explorer-desktop.png) · [Mobile](verification/station-explorer-mobile.png)
+**Offline map** uses bundled Natural Earth land and boundaries with a coordinate grid. It has no street-level detail. Choose it manually using **Basemap**, or let the workspace switch after a street-map resource fails, the browser goes offline, or the first street view times out. Select **Street map** to retry. Switching retains the camera, markers, and selected station. Archive search still requires local FastAPI and the snapshot. [World Atlas source and license](https://github.com/topojson/world-atlas)
+
+Set `VITE_MAP_STYLE_URL` before starting Vite or building to override the street style. The earlier `VITE_STATION_MAP_STYLE_URL` works as a fallback configuration name. Use a MapLibre style JSON with attribution for every source and verify the provider's terms and CORS for the style, tiles, sprites, and glyphs. [MapLibre style sources](https://maplibre.org/maplibre-style-spec/sources/)
+
+The verification screenshot uses the local archive with station providers disabled. [Desktop street map](verification/station-explorer-street-desktop.png)
 
 ## Replace a scene
 
@@ -51,7 +55,7 @@ The intro plays once per tab session after it completes, is skipped, or falls ba
 - [Feature routes](src/routes.ts) are shared by the homepage navigation and router. Cinematic pages reuse the persistent scene and editorial shell. Map routes reserve a separate viewport workspace with its own lazy entry point.
 - [Theme and layout](src/styles.css) define Tailwind design tokens, responsive crops, and shared interaction styles.
 - [API client](src/api/client.ts) uses generated OpenAPI types, normalizes error envelopes, and supplies the shared TanStack Query defaults. Pass TanStack Query's abort signal to reads. Keep provider operations behind explicit user actions and avoid retrying mutations automatically.
-- [Station Explorer](src/workspaces/stations/StationExplorer.tsx) owns its query and filter state. Its lazy workspace loads [MapLibre](src/workspaces/stations/StationMap.tsx), including a separately emitted same-origin worker. Future ECharts features can load charts within analytical routes and keep chart options separate from snapshot response types.
+- [Station Explorer](src/workspaces/stations/StationExplorer.tsx) owns its query and filter state. The shared [map workspace hook](src/workspaces/maps/useWorkspaceMap.ts) manages MapLibre, its same-origin worker, the camera, and basemap switching. Features register interactions once with `configureMap` and reattach feature layers after each style swap with `installOverlays`. Trip Planner can use those hooks for route geometry and charging stops. Future ECharts features can load charts within analytical routes and keep chart options separate from snapshot response types.
 
 To regenerate the types after a backend schema change, run from the repository root with the backend dependencies available:
 

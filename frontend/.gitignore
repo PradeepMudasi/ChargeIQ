@@ -5,4 +5,5 @@ test-results/
 .openapi.json
 .npm-cache/
 
-verification/
+verification/*
+!verification/station-explorer-street-desktop.png

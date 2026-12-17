@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { AttributionControl, LngLatBounds, Map, NavigationControl, ScaleControl, setWorkerUrl,
-  type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
+import { LngLatBounds, type GeoJSONSource, type Map, type MapMouseEvent } from 'maplibre-gl';
 import type { FeatureCollection, Point } from 'geojson';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useReducedMotion } from '../../scenes/motion';
-import { customMapStyle, detailGrid, detailGridId, offlineMapStyle } from './mapStyle';
+import { BasemapControl } from '../maps/BasemapControl';
+import { useWorkspaceMap } from '../maps/useWorkspaceMap';
 import type { Coordinates, Station } from './data';
-
-setWorkerUrl(workerUrl);
 
 const sourceId = 'chargeiq-stations';
 const clusterLayer = 'chargeiq-clusters';
@@ -63,123 +59,64 @@ export function StationMap({ stations, selected, searchCenter, centerRef, onSele
   centerRef: { current: Coordinates };
   onSelect: (key: string) => void;
 }) {
-  const element = useRef<HTMLDivElement>(null);
-  const instance = useRef<Map | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [mapState, setMapState] = useState<'starting' | 'offline' | 'configured' | 'unavailable'>('starting');
   const reduced = useReducedMotion();
   const handlers = useRef({ onSelect, reduced });
   useEffect(() => { handlers.current = { onSelect, reduced }; }, [onSelect, reduced]);
 
-  useEffect(() => {
-    const container = element.current;
-    if (!container) return;
-    const controller = new AbortController();
-    let map: Map | undefined;
-    let usingOffline = !customMapStyle;
-    let hasFailed = false;
+  const { containerRef, mapRef, styleRevision, state, switchBasemap } = useWorkspaceMap({
+    center: archiveCenter,
+    canvasLabel: 'Charging station map. Use the results list to select stations by keyboard.',
+    installOverlays: addLayers,
+    onCenter: (longitude, latitude) => { centerRef.current = [longitude, latitude]; },
+    configureMap: (map, signal) => {
+      map.setMissingStyleImageResolver((id) => {
+        const count = /^chargeiq-count-([\d.km]+)$/.exec(id)?.[1];
+        if (!count) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 40;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.font = 'bold 24px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillStyle = '#e6fbf7';
+        context.fillText(count, 32, 20);
+        map.addImage(id, context.getImageData(0, 0, 64, 40), { pixelRatio: 2 });
+      });
 
-    const start = async () => {
-      try {
-        const style = customMapStyle ?? await offlineMapStyle(controller.signal);
-        if (controller.signal.aborted) return;
-        map = new Map({
-          container, style, center: archiveCenter, zoom: 9, maxZoom: 19,
-          attributionControl: false, dragRotate: false, pitchWithRotate: false,
-        });
-        instance.current = map;
-        map.touchZoomRotate.disableRotation();
-        map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
-        map.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-left');
-        map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
-        map.getCanvas().setAttribute('aria-label', 'Charging station map. Use the results list to select stations by keyboard.');
-
-        map.on('error', () => {
-          if (usingOffline || controller.signal.aborted) return;
-          usingOffline = true;
-          void offlineMapStyle(controller.signal).then((fallback) => {
-            if (!controller.signal.aborted) map?.setStyle(fallback, { diff: false });
-          }).catch(() => {});
-        });
-        map.on('webglcontextlost', () => setMapState('unavailable'));
-        map.on('webglcontextrestored', () => setMapState(usingOffline ? 'offline' : 'configured'));
-        map.on('style.load', () => {
-          if (!map || hasFailed) return;
-          addLayers(map);
-          setMapState(usingOffline ? 'offline' : 'configured');
-          setRevision((previous) => previous + 1);
-        });
-        map.setMissingStyleImageResolver((id) => {
-          const count = /^chargeiq-count-([\d.km]+)$/.exec(id)?.[1];
-          if (!map || !count) return;
-          const canvas = document.createElement('canvas');
-          canvas.width = 64;
-          canvas.height = 40;
-          const context = canvas.getContext('2d');
-          if (!context) return;
-          context.font = 'bold 24px sans-serif';
-          context.textAlign = 'center';
-          context.textBaseline = 'middle';
-          context.fillStyle = '#e6fbf7';
-          context.fillText(count, 32, 20);
-          map.addImage(id, context.getImageData(0, 0, 64, 40), { pixelRatio: 2 });
-        });
-        map.on('moveend', () => {
-          if (!map) return;
-          const { lng, lat } = map.getCenter().wrap();
-          centerRef.current = [lng, lat];
-          const grid = map.getSource<GeoJSONSource>(detailGridId);
-          if (grid && map.getZoom() >= 8) {
-            const bounds = map.getBounds();
-            void grid.setData(detailGrid(bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth())).catch(() => {});
-          }
-        });
-
-        function hit(event: MapMouseEvent) {
-          if (!map?.getLayer(stationLayer)) return;
-          return map.queryRenderedFeatures(event.point, { layers: [stationLayer, clusterLayer] })[0];
-        }
-
-        map.on('mousemove', (event) => {
-          if (map) map.getCanvas().style.cursor = hit(event) ? 'pointer' : '';
-        });
-        map.on('click', (event) => {
-          const picked = hit(event);
-          if (!map || !picked || picked.geometry.type !== 'Point') return;
-          if (picked.layer.id === stationLayer) {
-            handlers.current.onSelect(String(picked.properties.key));
-            return;
-          }
-          const source = map.getSource<GeoJSONSource>(sourceId);
-          const center = picked.geometry.coordinates as Coordinates;
-          void source?.getClusterExpansionZoom(Number(picked.properties.cluster_id)).then((zoom) => {
-            if (!controller.signal.aborted) {
-              map?.easeTo({ center, zoom, duration: handlers.current.reduced ? 0 : 330 });
-            }
-          }).catch(() => {});
-        });
-      } catch {
-        if (!controller.signal.aborted) {
-          hasFailed = true;
-          setMapState('unavailable');
-        }
+      function hit(event: MapMouseEvent) {
+        if (!map.getLayer(stationLayer)) return;
+        return map.queryRenderedFeatures(event.point, { layers: [stationLayer, clusterLayer] })[0];
       }
-    };
-    void start();
 
-    return () => {
-      controller.abort();
-      instance.current = null;
-      map?.remove();
-    };
-  }, [centerRef]);
+      map.on('mousemove', (event) => { map.getCanvas().style.cursor = hit(event) ? 'pointer' : ''; });
+      map.on('click', (event) => {
+        const picked = hit(event);
+        if (!picked || picked.geometry.type !== 'Point') return;
+        if (picked.layer.id === stationLayer) {
+          handlers.current.onSelect(String(picked.properties.key));
+          return;
+        }
+        const source = map.getSource<GeoJSONSource>(sourceId);
+        const center = picked.geometry.coordinates as Coordinates;
+        void source?.getClusterExpansionZoom(Number(picked.properties.cluster_id)).then((zoom) => {
+          if (!signal.aborted) map.easeTo({ center, zoom, duration: handlers.current.reduced ? 0 : 330 });
+        }).catch(() => {});
+      });
+    },
+  });
 
+  const lastFit = useRef<{ stations: Station[]; searchCenter: Coordinates | null }>(null);
   useEffect(() => {
-    const map = instance.current;
+    const map = mapRef.current;
     const source = map?.getSource<GeoJSONSource>(sourceId);
     if (!map || !source) return;
     const data = stationFeatures(stations);
     void source.setData(data).catch(() => {});
+    // A style swap restores the overlays without refitting the camera.
+    if (lastFit.current?.stations === stations && lastFit.current.searchCenter === searchCenter) return;
+    lastFit.current = { stations, searchCenter };
     const points = data.features.map(({ geometry }) => geometry.coordinates as Coordinates);
     if (points.length > 1) {
       const bounds = new LngLatBounds();
@@ -194,28 +131,25 @@ export function StationMap({ stations, selected, searchCenter, centerRef, onSele
       map.easeTo({ center: points[0] ?? searchCenter!, zoom: points.length ? 13 : 10,
         offset: map.getContainer().clientWidth <= 700 ? [0, 56] : [145, 0], duration: reduced ? 0 : 350 });
     }
-  }, [revision, searchCenter, stations, reduced]);
+  }, [mapRef, styleRevision, searchCenter, stations, reduced]);
 
+  const lastSelection = useRef<string | null>(null);
   useEffect(() => {
-    const map = instance.current;
+    const map = mapRef.current;
     const source = map?.getSource<GeoJSONSource>(selectionSource);
     if (!map || !source) return;
     const station = stations.find(({ key }) => key === selected);
     void source.setData(stationFeatures(station ? [station] : [])).catch(() => {});
-    if (station?.point && map.getContainer().clientWidth <= 700) {
+    if (lastSelection.current !== selected && station?.point && map.getContainer().clientWidth <= 700) {
       map.easeTo({ center: station.point, offset: [0, -105], duration: reduced ? 0 : 300 });
     }
-  }, [revision, selected, stations, reduced]);
+    lastSelection.current = selected;
+  }, [mapRef, styleRevision, selected, stations, reduced]);
 
   return (
-    <div className="station-map">
-      <div ref={element} className="station-map-canvas" aria-label="Station map" />
-      {mapState === 'unavailable' ? (
-        <p className="station-map-note" role="status">Map rendering is unavailable. Use the station results list.</p>
-      ) : (
-        <p className="station-map-note">{mapState === 'starting' ? 'Loading map…'
-          : mapState === 'offline' ? 'Offline basemap' : 'Configured basemap'}</p>
-      )}
+    <div className="workspace-map">
+      <div ref={containerRef} className="workspace-map-canvas" aria-label="Station map" />
+      <BasemapControl {...state} onChange={switchBasemap} />
     </div>
   );
 }
