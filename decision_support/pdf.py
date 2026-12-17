@@ -12,6 +12,10 @@ def formatted(value, digits=1):
 
 
 def write_pdf(report, path):
+    render_pdf(report).output(str(path), "F")
+
+
+def render_pdf(report):
     try:
         from fpdf import FPDF
     except ImportError as exc:
@@ -205,4 +209,4 @@ def write_pdf(report, path):
     title("Inputs", 14)
     for source in report["provenance"]:
         paragraph(source["path"] + (f" | SHA-256 {source['sha256']}" if source["sha256"] else ""))
-    pdf.output(str(path), "F")
+    return pdf

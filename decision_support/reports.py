@@ -132,9 +132,16 @@ def provenance(directory, snapshot):
 def build_report(study, directory=DEFAULT_INPUTS):
     directory = Path(directory)
     snapshot = load_snapshot(directory)
-    annual = baselines(snapshot)
     historical = HistoricalCatalog.load(directory / "transport_history.json")
     environmental = read_json(directory / "hive_report.json")["additional_results"]["environmental_estimates"]
+    return assemble_report(study, snapshot, historical, environmental,
+                           forecast_performance(directory / "forecast_model_comparison.csv"),
+                           provenance(directory, snapshot))
+
+
+def assemble_report(study, snapshot, historical, environmental, metrics, sources):
+    """Build the report from validated inputs provided by the CLI or serving snapshot."""
+    annual = baselines(snapshot)
     sessions = sum(year.sessions for year in annual)
     if (environmental["sessions"] != sessions or any(
             environmental[f"reported_{kind}_rows"] + environmental[f"missing_{kind}_rows"] != sessions
@@ -143,7 +150,7 @@ def build_report(study, directory=DEFAULT_INPUTS):
     return {
         "version": 1, "title": "ChargeIQ Infrastructure Decision Support", "archive_start": snapshot["archive_start"],
         "archive_end": snapshot["archive_end"], "timezone": snapshot["timezone"],
-        "provenance": provenance(directory, snapshot), "limitations": LIMITATIONS,
+        "provenance": sources, "limitations": LIMITATIONS,
         "historical": {
             "data_kind": "observed_archive", "sessions": sessions,
             "total_energy_kwh": fsum(year.total_energy_kwh for year in annual),
@@ -155,7 +162,7 @@ def build_report(study, directory=DEFAULT_INPUTS):
             "hive_reported_environmental_estimates": environmental,
         },
         "forecasting": {"phase": 8, "held_out_year": 2020,
-                        "metrics": forecast_performance(directory / "forecast_model_comparison.csv")},
+                        "metrics": metrics},
         "scenarios": run_simulations(snapshot, study),
         "candidate_assessment": assess_candidates(
             snapshot["candidates"], snapshot["default_weights"] if study.weights is None else study.weights,
@@ -243,6 +250,12 @@ def csv_cell(value):
     return value
 
 
+def render_csv(report, handle):
+    writer = csv.writer(handle)
+    writer.writerow(("section", "record", "metric", "value", "unit"))
+    writer.writerows(tuple(csv_cell(value) for value in row) for row in csv_records(report))
+
+
 def write_report(report, path):
     """Export PDF, CSV, or JSON based on the destination suffix."""
     path = Path(path)
@@ -257,9 +270,7 @@ def write_report(report, path):
             if suffix == ".json":
                 handle.write(json_text(report))
             elif suffix == ".csv":
-                writer = csv.writer(handle)
-                writer.writerow(("section", "record", "metric", "value", "unit"))
-                writer.writerows(tuple(csv_cell(value) for value in row) for row in csv_records(report))
+                render_csv(report, handle)
         if suffix == ".pdf":
             from .pdf import write_pdf
             write_pdf(report, temporary)
