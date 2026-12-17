@@ -6,9 +6,11 @@ from dataclasses import dataclass
 import logging
 import os
 from pathlib import Path
-from threading import BoundedSemaphore, Lock
+from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
+
+from anyio import fail_after
 
 from serving.catalog import DEFAULT_ROOT
 from serving.engine import AnalyticalService
@@ -40,6 +42,8 @@ class Settings:
     body_seconds: float = 5
     work_seconds: float = 15
     workers: int = 4
+    waiting_slots: int = 16
+    wait_seconds: float = .75
 
     def __post_init__(self):
         for origin in self.cors_origins:
@@ -77,7 +81,8 @@ class Runtime:
         self._analytics = None
         self._lock = Lock()
         self._workers = ThreadPoolExecutor(max_workers=settings.workers, thread_name_prefix="chargeiq")
-        self._slots = BoundedSemaphore(settings.workers)
+        self._slots = asyncio.BoundedSemaphore(settings.workers)
+        self._waiting = 0
         self.clients = {}
         self.configured = {}
         for name, key_name, factory in (("nlr", "NLR_API_KEY", NlrClient), ("ors", "ORS_API_KEY", OrsClient)):
@@ -97,18 +102,34 @@ class Runtime:
             self._analytics.close()
 
     async def run(self, operation, *args, **kwargs):
-        if not self._slots.acquire(blocking=False):
-            raise ApiError(503, "server_busy", "All API workers are busy. Retry shortly.")
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.settings.work_seconds
+        if self._slots.locked():
+            if self._waiting >= self.settings.waiting_slots:
+                raise ApiError(503, "server_busy", "The API waiting queue is full. Retry shortly.")
+            self._waiting += 1
+            try:
+                with fail_after(min(self.settings.wait_seconds, self.settings.work_seconds)):
+                    await self._slots.acquire()
+            except TimeoutError:
+                raise ApiError(503, "server_busy", "The API wait for a worker expired. Retry shortly.") from None
+            finally:
+                self._waiting -= 1
+        else:
+            await self._slots.acquire()
+        if loop.time() >= deadline:
+            self._slots.release()
+            raise ApiError(503, "server_busy", "The API wait for a worker expired. Retry shortly.")
         try:
             work = self._workers.submit(operation, *args, **kwargs)
         except RuntimeError:
             self._slots.release()
             raise ApiError(503, "server_unavailable", "The API worker pool is unavailable.") from None
-        work.add_done_callback(lambda _: self._slots.release())
+        work.add_done_callback(lambda _: loop.call_soon_threadsafe(self._slots.release))
         # A running job retains its slot until it really finishes.
         waiter = asyncio.wrap_future(work)
         try:
-            return await asyncio.wait_for(waiter, timeout=self.settings.work_seconds)
+            return await asyncio.wait_for(waiter, timeout=deadline - loop.time())
         except asyncio.TimeoutError:
             raise ApiError(504, "request_timeout", "The operation exceeded its response deadline.") from None
 

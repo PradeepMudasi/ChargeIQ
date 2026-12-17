@@ -17,7 +17,9 @@ Ordinary errors carry `error.code`, `error.message` and optional `dataset` or `d
 {"error":{"code":"validation_error","message":"The request fields did not pass validation.","details":{"issues":["less_than_equal"]}}}
 ```
 
-Handle 400/404/405 for invalid requests or routes, 408 for a slow request body, 409 for failed reconciliation, 413/414 for size limits, 415 for media type and 422 for field or query errors. Surface generic errors on 500, provider failures on 502 and timeouts on 504. On 503, distinguish `server_busy`, `providers_disabled`, `provider_unconfigured`, exhausted budgets, and dataset errors. Limit parallel analytical work to four requests per process across clients. Cancel superseded reads and back off on busy responses. A timeout can leave a worker occupied. Avoid automatic retries of provider operations because each new call receives a separate budget.
+Handle 400/404/405 for invalid requests or routes, 408 for a slow request body, 409 for failed reconciliation, 413/414 for size limits, 415 for media type and 422 for field or query errors. Surface generic errors on 500, provider failures on 502 and timeouts on 504. On 503, distinguish `server_busy`, `providers_disabled`, `provider_unconfigured`, exhausted budgets, and dataset errors. The process runs four worker jobs and lets up to 16 requests wait for up to 750 ms. A full queue or an expired wait returns `503 server_busy`.
+
+Start with two to four concurrent analytical reads per frontend instance and schedule remaining panels as earlier requests finish. Deduplicate identical reads and cancel superseded reads. On `server_busy`, retry an idempotent read with bounded exponential backoff and jitter if the view still needs it. An already-running job can keep its worker after the caller times out. Send provider operations only from explicit user actions because each call receives a separate attempt budget.
 
 ## Drive
 

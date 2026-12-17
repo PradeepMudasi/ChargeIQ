@@ -1,6 +1,6 @@
 # ChargeIQ controlled provider check
 
-**Pending approval. Zero live attempts in Phase 10C.1.** This is a proposal for one future run. Approval must cover the trip, settings and shared five-attempt ceiling.
+Phase 10C.1 prepared the procedure and made zero live attempts. Phase 10C.2 executed the approved run and used all five attempts. A new run requires fresh approval. [Live results](phase10c2_verification.md)
 
 ## Evidence and open questions
 
