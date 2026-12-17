@@ -4,3 +4,5 @@ playwright-report/
 test-results/
 .openapi.json
 .npm-cache/
+
+verification/

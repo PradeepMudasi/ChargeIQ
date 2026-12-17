@@ -7,6 +7,7 @@ import { SceneEngine } from './scenes/SceneEngine';
 import { useReducedMotion } from './scenes/motion';
 
 const MapWorkspace = lazy(() => import('./workspaces/MapWorkspace'));
+const StationExplorer = lazy(() => import('./workspaces/stations/StationExplorer'));
 const introKey = 'chargeiq.home-intro-seen';
 let seenInMemory = false;
 
@@ -177,7 +178,9 @@ export default function App() {
         <Route index element={<Home progress={progress} />} />
         {features.map((item) => (
           <Route key={item.path} path={item.path} element={item.workspace
-            ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}><MapWorkspace key={item.path} {...item} /></Suspense>
+            ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}>
+                {item.path === '/drive/stations' ? <StationExplorer /> : <MapWorkspace key={item.path} {...item} />}
+              </Suspense>
             : <FeatureShell key={item.path} {...item} />} />
         ))}
         <Route path="*" element={<FeatureShell group="ChargeIQ" title="Page unavailable" description="Return home to explore ChargeIQ." />} />
