@@ -1,4 +1,4 @@
-# ChargeIQ Phase 10B backend
+# ChargeIQ FastAPI backend
 
 The FastAPI backend serves Drive, Intelligence, and Engineering under `/api/v1`. It uses the Phase 10A DuckDB serving snapshot, the existing transport services, and the Phase 9C decision-support model. The backend reads the local publications without starting Hadoop, Spark, or Hive.
 
@@ -21,7 +21,20 @@ Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/ready'
 Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/intelligence/overview'
 ```
 
-Swagger UI is at `http://127.0.0.1:8000/docs`. The OpenAPI schema is at `/openapi.json`. The default Swagger UI loads its browser assets from a CDN. The API and OpenAPI JSON work offline. A wheelhouse with the pinned dependencies supports disconnected setup by adding `--no-index --find-links <wheelhouse>` to the install command.
+Swagger UI is at `http://127.0.0.1:8000/docs`. The OpenAPI schema is at `/openapi.json`. Swagger UI loads its assets from the installed `swagger-ui-py` package and disables remote schema validation. The old `/redoc` URL redirects to the local Swagger UI.
+
+For a disconnected installation, prepare a wheelhouse once on a connected Windows machine using the same Python version and architecture. Isolated builds allow pip to build the pinned FPDF wheel from source.
+
+```powershell
+python -m pip wheel --use-pep517 --wheel-dir .venv\wheels -r backend\requirements.txt
+```
+
+Copy the wheels to the offline machine alongside the repository and snapshot. After creating the virtual environment, use this installation command with the copied directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links .venv\wheels -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
 
 Copy the Phase 10A manifest and its active generation from `outputs/serving` to run from another machine. For Spark optimization and reconciliation, also copy the validated local reports listed below. Start a new backend process when publishing a new snapshot. An existing reader remains pinned to its opened generation.
 
@@ -89,7 +102,7 @@ Report formats are `json`, `csv`, and `pdf`. Reports use fixed attachment filena
 The Spark optimization route reads `spark_analytics_report.json` and exposes CSV/Parquet, cache, and partition-pruning measurements. The reconciliation route uses `hive_report.json`, `mapreduce_report.json`, `advanced_analytics_report.json`, `forecasting_report.json`, `forecast_model_comparison.csv`, `benchmark_results.csv`, `benchmark_report.json`, and `preprocessing_report.json` to compare the snapshot against the validated local publications. The remaining analytical routes and report downloads read only the serving snapshot. Optimization output excludes physical plans, Spark job IDs, and configuration fields.
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p 'test_backend.py' -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p 'test_backend*.py' -v
 ```
 
 Run the full suite with the Python interpreter used by the existing Spark/PySpark test environment.
@@ -99,5 +112,5 @@ python -m pip install -r backend\requirements.txt
 python -B -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The API tests use FastAPI TestClient, socket-free provider fixtures, and local DuckDB. The publication comparisons require the validated snapshot and local Phase 9C reports. [Phase 10B verification](phase10b_verification.md)
+The API tests use FastAPI TestClient, socket-free provider fixtures, and local DuckDB. The publication comparisons require the validated snapshot and prior analytical reports. [Frontend integration reference](frontend_api.md) · [Phase 10C.1 audit](phase10c1_verification.md)
 

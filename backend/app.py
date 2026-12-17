@@ -2,11 +2,14 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from importlib.metadata import distribution
+import json
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 
@@ -33,6 +36,17 @@ class ApiCORS(CORSMiddleware):
                        if key not in {"content-type", "content-length"}}
             return failure(400, "cors_preflight_denied", "This cross-origin request is not permitted.", headers=headers)
         return response
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return fields
+
+
+def invalid_constant(_value):
+    raise ValueError("Invalid JSON number")
 
 
 class RequestLimits:
@@ -87,6 +101,12 @@ class RequestLimits:
             if media_type != "application/json" and not (
                     media_type.startswith("application/") and media_type.endswith("+json")):
                 await failure(415, "unsupported_media_type", "Send a JSON request body.")(scope, receive, send)
+                return
+            try:
+                # The default JSON decoder silently accepts repeated names and NaN.
+                json.loads(chunks, object_pairs_hook=unique_fields, parse_constant=invalid_constant)
+            except (ValueError, RecursionError):
+                await failure(422, "invalid_json", "Send valid JSON with unique object fields.")(scope, receive, send)
                 return
         replayed = False
 
@@ -176,10 +196,30 @@ def create_app(settings=None, *, providers=None):
 
     app = FastAPI(
         title="ChargeIQ API", version="1.0.0", lifespan=lifespan,
+        docs_url=None, redoc_url=None,
         description="Offline archive analytics, historical model forecasts, hypothetical infrastructure studies, "
                     "and optional external transportation services. Occupancy measures historical connections. "
                     "External registry status describes station listings. Live charger availability is unavailable.",
     )
+
+    @app.get("/docs", include_in_schema=False)
+    async def docs():
+        return get_swagger_ui_html(
+            openapi_url=app.openapi_url, title="ChargeIQ API - Swagger UI",
+            swagger_js_url="/docs/swagger-ui-bundle.js", swagger_css_url="/docs/swagger-ui.css",
+            swagger_favicon_url="/docs/favicon-32x32.png", swagger_ui_parameters={"validatorUrl": None},
+        )
+
+    @app.get("/redoc", include_in_schema=False)
+    async def docs_redirect():
+        return RedirectResponse("/docs")
+
+    @app.get("/docs/{asset}", include_in_schema=False)
+    async def docs_asset(asset: str):
+        if asset not in {"swagger-ui-bundle.js", "swagger-ui.css", "favicon-32x32.png"}:
+            raise HTTPException(404)
+        path = distribution("swagger-ui-py").locate_file("swagger_ui/static") / asset
+        return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
 
     @app.exception_handler(ApiError)
     async def api_error(_request, exc):

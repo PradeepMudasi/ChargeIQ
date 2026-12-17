@@ -40,7 +40,10 @@ def parse_json(path, maximum):
         data = handle.read(maximum + 1)
     if len(data) > maximum:
         raise ValueError("Serving document exceeds the size limit")
-    result = json.loads(data)
+    try:
+        result = json.loads(data)
+    except RecursionError:
+        raise ValueError("Serving JSON nesting exceeds the supported depth") from None
     if not isinstance(result, dict):
         raise ValueError("Expected a serving JSON object")
     return result
@@ -120,7 +123,7 @@ class Snapshot:
             raise ServingError("missing_snapshot", "No serving manifest is present. Export the serving snapshot.") from None
         except (OSError, ValueError):
             raise ServingError("corrupt_manifest", "The serving manifest could not be read.") from None
-        if manifest.get("version") != VERSION:
+        if type(manifest.get("version")) is not int or manifest["version"] != VERSION:
             raise ServingError("outdated_snapshot", "The serving manifest version is unsupported. Re-export the snapshot.")
         try:
             records = manifest["datasets"]
@@ -132,6 +135,12 @@ class Snapshot:
             if manifest["archive"] != {"start": ARCHIVE[0], "end": ARCHIVE[1], "timezone": "America/Los_Angeles"}:
                 raise ServingError("outdated_snapshot", "Archive coverage differs from the supported publication.")
             for dataset, record in records.items():
+                coverage = record["coverage"]
+                if (not isinstance(coverage, dict) or not isinstance(coverage.get("basis"), str)
+                        or not set(coverage) <= {"basis", "start", "end"}
+                        or any(coverage.get(field) is not None and not isinstance(coverage[field], str)
+                               for field in ("start", "end"))):
+                    raise ValueError
                 if any(record.get(field) != value for field, value in expected(dataset).items()):
                     raise ServingError("schema_mismatch", "Manifest does not match the serving contract.", dataset)
                 if (type(record["rows"]) is not int or record["rows"] < 0 or

@@ -28,6 +28,8 @@ def domain_input(model):
             return value
         try:
             return model(**value)
+        except OverflowError:
+            raise ValueError("A configuration number is outside the supported range.") from None
         except TypeError:
             raise ValueError("The configuration contains missing or unknown fields.") from None
 
