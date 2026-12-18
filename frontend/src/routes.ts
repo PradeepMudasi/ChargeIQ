@@ -36,9 +36,9 @@ export const featureGroups = [
   {
     title: 'Engineering',
     primary: [
-      { path: '/engineering/architecture', title: 'System architecture', description: 'Trace the analytical pipeline and serving architecture.' },
-      { path: '/engineering/benchmarks', title: 'Benchmarks', description: 'Explore engine trials and Spark optimization measurements.' },
-      { path: '/engineering/data-models', title: 'Data and models', description: 'Review provenance, data quality, reconciliation, and model evaluation.' },
+      { path: '/engineering/architecture', title: 'System architecture', workspace: true, description: 'Trace independent analytics, historical models, the validated serving layer, and external transportation data flows.' },
+      { path: '/engineering/benchmarks', title: 'Benchmarks', workspace: true, description: 'Compare published engine trials, inspect Spark experiments, and explore the admission-control measurements.' },
+      { path: '/engineering/data-models', title: 'Data and models', workspace: true, description: 'Inspect dataset quality, temporal leakage controls, reconciliation, and the active serving snapshot.' },
     ],
   },
 ] satisfies { title: string; primary: Feature[]; additional?: Feature[] }[];

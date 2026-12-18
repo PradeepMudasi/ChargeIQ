@@ -6,6 +6,7 @@ import { featureGroups, features, type Feature } from './routes';
 import { SceneEngine } from './scenes/SceneEngine';
 import { useReducedMotion } from './scenes/motion';
 import type { Workspace } from './workspaces/intelligence/components';
+import type { EngineeringView } from './workspaces/engineering/Engineering';
 import { PlanningProvider } from './workspaces/intelligence/planning/session';
 
 const MapWorkspace = lazy(() => import('./workspaces/MapWorkspace'));
@@ -13,6 +14,10 @@ const StationExplorer = lazy(() => import('./workspaces/stations/StationExplorer
 const TripPlanner = lazy(() => import('./workspaces/trips/TripPlanner'));
 const VehicleCalculator = lazy(() => import('./workspaces/vehicles/VehicleCalculator'));
 const Intelligence = lazy(() => import('./workspaces/intelligence/Intelligence'));
+const Engineering = lazy(() => import('./workspaces/engineering/Engineering'));
+const engineeringPaths: Partial<Record<string, EngineeringView>> = {
+  '/engineering/architecture': 'architecture', '/engineering/benchmarks': 'benchmarks', '/engineering/data-models': 'data-models',
+};
 const intelligencePaths: Record<string, Workspace> = {
   '/intelligence/overview': 'overview', '/intelligence/demand': 'demand',
   '/intelligence/stations': 'stations', '/intelligence/occupancy': 'occupancy',
@@ -195,7 +200,8 @@ export default function App() {
                   : item.path === '/drive/trips' ? <TripPlanner />
                     : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator />
                       : intelligencePaths[item.path] ? <Intelligence key={item.path} view={intelligencePaths[item.path]!} {...item} />
-                        : <MapWorkspace key={item.path} {...item} />}
+                        : engineeringPaths[item.path] ? <Engineering key={item.path} view={engineeringPaths[item.path]!} {...item} />
+                          : <MapWorkspace key={item.path} {...item} />}
               </Suspense>
             : <FeatureShell key={item.path} {...item} />} />
         ))}

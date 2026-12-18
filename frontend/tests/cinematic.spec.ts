@@ -68,14 +68,13 @@ test('skips, replays from the beginning, and remembers the intro on reload', asy
   await expect(page.locator('video')).toHaveCount(0);
 });
 
-test('keeps the scene on editorial routes and removes it for map workspaces', async ({ page }) => {
+test('removes the scene in Engineering and map workspaces and restores home navigation', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip intro' }).click();
-  const scene = await page.locator('.scene').elementHandle();
   await page.getByRole('link', { name: 'Data and models' }).click();
   await expect(page.getByRole('heading', { name: 'Data and models' })).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
-  expect(await scene?.evaluate((element) => element === document.querySelector('.scene'))).toBe(true);
+  await expect(page.locator('.scene')).toHaveCount(0);
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await page.getByText('More intelligence').click();
   await page.getByRole('link', { name: 'Site geography' }).click();
