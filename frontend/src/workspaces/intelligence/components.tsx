@@ -13,12 +13,15 @@ export const intelligenceTabs = [
   { key: 'network', label: 'Evolution' },
   { key: 'anomalies', label: 'Anomalies' },
   { key: 'sustainability', label: 'Sustainability' },
+  { key: 'infrastructure', label: 'Infrastructure' },
+  { key: 'simulator', label: 'Simulator' },
+  { key: 'reports', label: 'Reports' },
 ] as const;
 export type Workspace = typeof intelligenceTabs[number]['key'];
 
 export function Navigation() {
   return <nav className="iq-nav" aria-label="Intelligence workspaces">
-    {[intelligenceTabs.slice(0, 4), intelligenceTabs.slice(4)].map(group =>
+    {[intelligenceTabs.slice(0, 4), intelligenceTabs.slice(4, 8), intelligenceTabs.slice(8)].map(group =>
       <div key={group[0]?.key}>{group.map(tab => <NavLink key={tab.key} to={'/intelligence/' + tab.key} end>{tab.label}</NavLink>)}</div>)}
   </nav>;
 }

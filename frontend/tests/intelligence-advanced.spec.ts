@@ -163,7 +163,7 @@ test.describe('Advanced Intelligence using the validated local archive', () => {
         await page.goto('/intelligence/' + view[0]);
         await ready(page, view);
         const navigation = page.getByRole('navigation', { name: 'Intelligence workspaces' });
-        await expect(navigation.getByRole('link')).toHaveCount(8);
+        await expect(navigation.getByRole('link')).toHaveCount(11);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
         if (capture) {
           await page.evaluate(() => document.fonts.ready);

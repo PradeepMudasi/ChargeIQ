@@ -6,6 +6,7 @@ import { featureGroups, features, type Feature } from './routes';
 import { SceneEngine } from './scenes/SceneEngine';
 import { useReducedMotion } from './scenes/motion';
 import type { Workspace } from './workspaces/intelligence/components';
+import { PlanningProvider } from './workspaces/intelligence/planning/session';
 
 const MapWorkspace = lazy(() => import('./workspaces/MapWorkspace'));
 const StationExplorer = lazy(() => import('./workspaces/stations/StationExplorer'));
@@ -17,6 +18,7 @@ const intelligencePaths: Record<string, Workspace> = {
   '/intelligence/stations': 'stations', '/intelligence/occupancy': 'occupancy',
   '/intelligence/forecasting': 'forecasting', '/intelligence/network': 'network',
   '/intelligence/anomalies': 'anomalies', '/intelligence/sustainability': 'sustainability',
+  '/intelligence/infrastructure': 'infrastructure', '/intelligence/simulator': 'simulator', '/intelligence/reports': 'reports',
 };
 const introKey = 'chargeiq.home-intro-seen';
 let seenInMemory = false;
@@ -184,7 +186,7 @@ export default function App() {
           </button>
         )}
       </header>
-      <Routes>
+      <PlanningProvider><Routes>
         <Route index element={<Home progress={progress} />} />
         {features.map((item) => (
           <Route key={item.path} path={item.path} element={item.workspace
@@ -199,7 +201,7 @@ export default function App() {
         ))}
         <Route path="/intelligence/revenue" element={<Navigate to="/intelligence/sustainability" replace />} />
         <Route path="*" element={<FeatureShell group="ChargeIQ" title="Page unavailable" description="Return home to explore ChargeIQ." />} />
-      </Routes>
+      </Routes></PlanningProvider>
     </div>
   );
 }
