@@ -4,10 +4,10 @@ from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import zip_longest
 
-from .http import ProviderError, RequestBudget
+from .http import ProviderError, RequestBudget, Source
 from .itinerary import Candidate, Itinerary, evaluate
 from .nlr import StationFilters
-from .schemas import RoadLeg, Station, numeric
+from .schemas import DrivingRoute, RoadLeg, Station, numeric
 from .service import resolve_location
 from .vehicle import TripEnergy, meets_energy, trip_energy
 
@@ -48,12 +48,16 @@ class PlanResult:
     duplicates_removed: int
     matrix_candidates: int
     requests: dict
+    endpoints: tuple[tuple[float, float], tuple[float, float]] | None = None
+    reference_route: DrivingRoute | None = None
+    registry_sources: tuple[Source, ...] = ()
 
 
 @dataclass(frozen=True)
 class JourneyWithStations:
     plan: PlanResult
     stations: tuple[Station, ...]
+    candidates: tuple[Station, ...] = ()
 
 
 def corridor_sections(route, requested):
@@ -70,15 +74,15 @@ def candidate_for(station, connectors, corridor_miles):
     if (station.access_code not in (None, "public") or station.registry_status_code not in (None, "E")
             or station.restricted_access is True
             or (station.distance_miles is not None and station.distance_miles > corridor_miles)):
-        return None, False
+        return None, None
     equipment = [
         plug for unit in station.charging_units or () for plug in unit.connectors or () if plug.port_count != 0
     ]
     advertised = set(station.connector_types or ()).union(plug.connector_type for plug in equipment)
     if advertised and connectors.isdisjoint(advertised):
-        return None, False
+        return None, None
     if station.connector_types == () and not advertised:
-        return None, False
+        return None, None
     compatible = [
         plug for plug in equipment
         if plug.connector_type in connectors and plug.power_kw is not None and plug.power_kw >= 0.001
@@ -86,19 +90,20 @@ def candidate_for(station, connectors, corridor_miles):
     if (station.access_code is None or station.registry_status_code is None or station.restricted_access is None
             or station.longitude is None or station.latitude is None or station.distance_miles is None
             or not compatible):
-        return None, True
+        issue = "station_power_unknown" if not compatible and connectors.intersection(advertised) else "station_metadata_incomplete"
+        return None, issue
     plug = max(compatible, key=lambda item: (item.power_kw, item.connector_type))
-    return Candidate(station, plug.connector_type, plug.power_kw), False
+    return Candidate(station, plug.connector_type, plug.power_kw), None
 
 
-def discover_candidates(nlr, route, vehicle, options, budget, issues, errors):
+def discover_candidates(nlr, route, vehicle, options, budget, issues, errors, sources):
     filters = StationFilters(connector=",".join(sorted(vehicle.compatible_connectors)))
     groups = []
     seen_records = set()
     registry_records = 0
     per_station = {}
     conflicts = set()
-    missing = set()
+    missing = {}
     connectors = set(vehicle.compatible_connectors)
     for geometry in corridor_sections(route, options.corridor_sections):
         try:
@@ -108,6 +113,7 @@ def discover_candidates(nlr, route, vehicle, options, budget, issues, errors):
             issues.add("corridor_lookup_incomplete")
             errors.append(exc.as_dict())
             break
+        sources.append(found.source)
         if found.total_results > len(found.stations) or len(found.stations) > options.records_per_section:
             issues.add("corridor_results_truncated")
         group = {}
@@ -118,9 +124,9 @@ def discover_candidates(nlr, route, vehicle, options, budget, issues, errors):
             previous = per_station.setdefault(station.station_id, record)
             if previous != record:
                 conflicts.add(station.station_id)
-            candidate, incomplete = candidate_for(station, connectors, options.corridor_miles)
-            if incomplete:
-                missing.add(station.station_id)
+            candidate, issue = candidate_for(station, connectors, options.corridor_miles)
+            if issue:
+                missing[station.station_id] = issue
             if candidate is None:
                 continue
             group[station.station_id] = candidate
@@ -129,8 +135,10 @@ def discover_candidates(nlr, route, vehicle, options, budget, issues, errors):
     valid = {item.station.station_id for group in groups for item in group} - conflicts
     if conflicts:
         issues.add("conflicting_station_records")
-    if missing - valid:
+    missing_ids = missing.keys() - valid
+    if missing_ids:
         issues.add("station_metadata_incomplete")
+        issues.update(missing[station_id] for station_id in missing_ids)
     if len(valid) > options.max_candidates:
         issues.add("candidate_limit_reached")
     ordered = {}
@@ -204,18 +212,22 @@ def plan_with_stations(nlr, ors, origin, destination, vehicle, *, options=PlanOp
     """Carry original registry rows for recommended stops through without extra requests."""
     budget = RequestBudget() if budget is None else budget
     issues, errors = set(), []
-    direct = None
+    direct = endpoints = route = None
+    registry_sources = []
+    candidates = ()
     registry_records = duplicates = candidate_count = 0
 
     def result(status, itineraries=(), stations=()):
         plan = PlanResult(status, direct, tuple(itineraries), tuple(sorted(issues)), tuple(errors),
-                          registry_records, duplicates, candidate_count, budget.counts())
-        return JourneyWithStations(plan, tuple(stations))
+                          registry_records, duplicates, candidate_count, budget.counts(),
+                          endpoints, route, tuple(registry_sources))
+        return JourneyWithStations(plan, tuple(stations), tuple(candidate.station for candidate in candidates))
 
     try:
         start = resolve_location(ors, origin, country=country, budget=budget)
         end = resolve_location(ors, destination, country=country, budget=budget)
-        route = ors.directions((start, end), budget=budget)
+        endpoints = (start, end)
+        route = ors.directions(endpoints, budget=budget)
     except ProviderError as exc:
         errors.append(exc.as_dict())
         issues.add("reference_route_unavailable")
@@ -224,12 +236,13 @@ def plan_with_stations(nlr, ors, origin, destination, vehicle, *, options=PlanOp
     if direct.no_stop_feasible:
         itinerary = evaluate(vehicle, (start, end), (), (RoadLeg(route.distance_m, route.duration_s),),
                              route.distance_m, options.detour_seconds_per_km, route.source, route.attribution)
-        return result("feasible", (itinerary,))
+        return result("feasible", (replace(itinerary, geometry=route.geometry),))
     if options.max_stops == 0:
         issues.add("charging_stops_disabled")
         return result("infeasible")
 
-    candidates, registry_records, duplicates = discover_candidates(nlr, route, vehicle, options, budget, issues, errors)
+    candidates, registry_records, duplicates = discover_candidates(
+        nlr, route, vehicle, options, budget, issues, errors, registry_sources)
     candidate_count = len(candidates)
     if not candidates:
         return result("insufficient_data" if issues else "infeasible")
@@ -260,7 +273,7 @@ def plan_with_stations(nlr, ors, origin, destination, vehicle, *, options=PlanOp
         if itinerary is None:
             issues.add("matrix_itinerary_failed_route_validation")
             continue
-        verified.append(itinerary)
+        verified.append(replace(itinerary, geometry=routed.geometry))
     if verified:
         verified.sort(key=lambda item: (item.score_s, tuple(stop.station_id for stop in item.stops)))
         itineraries = verified[:options.alternatives + 1]

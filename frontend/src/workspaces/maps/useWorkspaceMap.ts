@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AttributionControl, Map, NavigationControl, ScaleControl, setWorkerUrl,
   type GeoJSONSource, type LngLatLike, type StyleSpecification } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -12,34 +12,36 @@ const streetStyleUrl = import.meta.env.VITE_MAP_STYLE_URL?.trim()
   || import.meta.env.VITE_STATION_MAP_STYLE_URL?.trim()
   || defaultStreetStyle;
 const labelColors: Record<string, string> = {
-  transportation_name: '#868c92',
-  place: '#a8afb5',
-  water_name: '#8295a1',
+  transportation_name: '#b3b0a9',
+  place: '#cecac2',
+  water_name: '#a4abae',
 };
 const swapKey = 'chargeiq:basemap-swap';
-const emptyStyle: StyleSpecification = { version: 8, sources: {}, layers: [] };
 const streetLoadTimeout = 12_000;
 
 export type Basemap = 'street' | 'offline';
 type MapState = { basemap: Basemap; status: 'loading' | 'ready' | 'unavailable'; fallback: boolean };
 
-export function useWorkspaceMap({ center, canvasLabel, configureMap, installOverlays, onCenter }: {
+export function useWorkspaceMap({ center, canvasLabel, configureMap, installOverlays, onCenter,
+  transformBasemap, initialZoom = 9 }: {
   center: LngLatLike;
   canvasLabel: string;
-  configureMap: (map: Map, signal: AbortSignal) => void;
+  configureMap?: (map: Map, signal: AbortSignal) => void;
   installOverlays: (map: Map) => void;
   onCenter?: (longitude: number, latitude: number) => void;
+  transformBasemap?: (style: StyleSpecification, basemap: Basemap) => StyleSpecification;
+  initialZoom?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const switchRef = useRef<(basemap: Basemap) => void>(() => {});
-  const callbacks = useRef({ configureMap, installOverlays, onCenter });
+  const callbacks = useRef({ configureMap, installOverlays, onCenter, transformBasemap });
   const [styleRevision, setStyleRevision] = useState(0);
-  const [state, setState] = useState<MapState>({ basemap: 'street', status: 'loading', fallback: false });
+  const [state, setState] = useState<MapState>({ basemap: navigator.onLine ? 'street' : 'offline', status: 'loading', fallback: !navigator.onLine });
 
   useEffect(() => {
-    callbacks.current = { configureMap, installOverlays, onCenter };
-  }, [configureMap, installOverlays, onCenter]);
+    callbacks.current = { configureMap, installOverlays, onCenter, transformBasemap };
+  }, [configureMap, installOverlays, onCenter, transformBasemap]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -49,11 +51,11 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
 
     try {
       map = new Map({
-        container, center, zoom: 9, maxZoom: 19,
+        container, center, zoom: initialZoom, maxZoom: 19,
         attributionControl: false, dragRotate: false, pitchWithRotate: false,
       });
     } catch {
-      setState({ basemap: 'street', status: 'unavailable', fallback: false });
+      setState({ basemap: navigator.onLine ? 'street' : 'offline', status: 'unavailable', fallback: false });
       return;
     }
 
@@ -63,7 +65,7 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
     map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
     map.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-left');
     map.getCanvas().setAttribute('aria-label', canvasLabel);
-    callbacks.current.configureMap(map, lifetime.signal);
+    callbacks.current.configureMap?.(map, lifetime.signal);
 
     let mode: Basemap = 'street';
     let usingFallback = false;
@@ -80,6 +82,10 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
       const swap = ++generation;
       setState({ basemap: next, status: 'loading', fallback });
 
+      // A transformed style swap waits for the outgoing style to finish loading.
+      // Cancel an unfinished style so a failed URL or rapid toggle cannot block the next style.
+      if (!map.getStyle()) map.setStyle(null, { diff: false });
+
       const commit = (style: string | StyleSpecification) => {
         if (swap !== generation || lifetime.signal.aborted) return;
         map.setStyle(style, { diff: false, transformStyle: (_, incoming) => {
@@ -87,6 +93,12 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
           const nextStyle = { ...incoming, metadata: { ...metadata, [swapKey]: swap } };
           if (style === defaultStreetStyle) {
             nextStyle.layers = incoming.layers.map((layer) => {
+              if (layer.type === 'line' && layer['source-layer'] === 'transportation'
+                && /road|highway|bridge|tunnel/i.test(layer.id) && !/rail|ferry|path|pedestrian/i.test(layer.id)) {
+                const color = /casing|outline/i.test(layer.id) ? '#252523'
+                  : /motorway|trunk|primary|major/i.test(layer.id) ? '#99948a' : '#706e68';
+                return { ...layer, paint: { ...layer.paint, 'line-color': color } };
+              }
               if (layer.type !== 'symbol' || !layer['source-layer']) return layer;
               const color = labelColors[layer['source-layer']];
               return color ? { ...layer, paint: { ...layer.paint, 'text-color': color } } : layer;
@@ -97,6 +109,9 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
           delete nextStyle.zoom;
           delete nextStyle.bearing;
           delete nextStyle.pitch;
+          if (style === defaultStreetStyle || next === 'offline') {
+            return callbacks.current.transformBasemap?.(nextStyle, next) ?? nextStyle;
+          }
           return nextStyle;
         } });
       };
@@ -111,8 +126,6 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
         commit(offlineStyle);
         return;
       }
-      // Cancel the outgoing style while the local atlas loads.
-      map.setStyle(emptyStyle, { diff: false });
       offlineLoad = new AbortController();
       void offlineMapStyle(offlineLoad.signal).then((style) => {
         if (swap !== generation || lifetime.signal.aborted) return;
@@ -127,6 +140,10 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
 
     function fallBack() {
       if (mode === 'street') setBasemap('offline', true);
+    }
+
+    function reconnect() {
+      if (mode === 'offline' && usingFallback) setBasemap('street');
     }
 
     function updateOfflineGrid() {
@@ -161,6 +178,7 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
     map.on('webglcontextlost', () => setState({ basemap: mode, status: 'unavailable', fallback: usingFallback }));
     map.on('webglcontextrestored', () => setState({ basemap: mode, status: 'ready', fallback: usingFallback }));
     window.addEventListener('offline', fallBack);
+    window.addEventListener('online', reconnect);
     switchRef.current = (next) => {
       if (next === 'street' && !navigator.onLine) setBasemap('offline', true);
       else setBasemap(next);
@@ -173,11 +191,13 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
       offlineLoad?.abort();
       clearTimeout(timer);
       window.removeEventListener('offline', fallBack);
+      window.removeEventListener('online', reconnect);
       mapRef.current = null;
       switchRef.current = () => {};
       map.remove();
     };
-  }, [canvasLabel, center]);
+  }, [canvasLabel, center, initialZoom]);
 
-  return { containerRef, mapRef, styleRevision, state, switchBasemap: (next: Basemap) => switchRef.current(next) };
+  const switchBasemap = useCallback((next: Basemap) => switchRef.current(next), []);
+  return { containerRef, mapRef, styleRevision, state, switchBasemap };
 }

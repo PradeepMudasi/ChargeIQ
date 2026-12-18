@@ -10,7 +10,11 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open `http://127.0.0.1:5173`. The homepage, scene controls, and temporary feature pages run without the backend. For **Station explorer**, start FastAPI using [the existing startup instructions](../docs/fastapi_backend.md) with `CHARGEIQ_ENABLE_PROVIDERS=0` and `CHARGEIQ_CORS_ORIGINS=http://127.0.0.1:5173`. The browser defaults to `http://127.0.0.1:8000/api/v1`. Override it with `VITE_API_BASE_URL` when needed. Keep provider credentials on the backend.
+Open `http://127.0.0.1:5173`. The homepage runs without the backend. For Station Explorer and Trip Planner, start FastAPI on `127.0.0.1:8000` using the [backend startup instructions](../docs/fastapi_backend.md). Set `CHARGEIQ_ENABLE_PROVIDERS=0` to run locally without provider calls. Vite forwards the browser's same-origin `/api/v1` requests to FastAPI. The default proxy setup requires no FastAPI CORS configuration.
+
+`VITE_API_BASE_URL` overrides the browser API base at dev startup or build time. Remove an old absolute localhost override to use the development proxy. For an absolute cross-origin API URL, add the exact frontend origin, including scheme, hostname and port, to `CHARGEIQ_CORS_ORIGINS` before starting FastAPI. Keep provider credentials on the backend.
+
+If `/docs` loads but `/docs/swagger-ui-bundle.js` returns 500 with `PackageNotFoundError: swagger-ui-py`, verify the Python executable that launched FastAPI. Run `<backend-python> -c "from importlib.metadata import version; print(version('swagger-ui-py'))"`. The package is required for the locally bundled Swagger assets. Start FastAPI with the existing project environment that contains the pinned backend requirements. A successful `pip check` checks installed distributions in the selected environment, while the asset route explicitly requires this distribution.
 
 ## Production and browser checks
 
@@ -19,9 +23,15 @@ npm.cmd run build
 npm.cmd test
 ```
 
-The browser tests require Google Chrome and start Vite's preview against the existing `dist` directory on port 4173. They cover cinematic playback and navigation, plus Station Explorer search, filtering, map interaction, details, and provider failures. Station fixtures intercept the local API URLs, and test browsers block external requests.
+The browser tests require Google Chrome and start Vite's preview against the existing `dist` directory on port 4173. Fixture tests intercept same-origin API paths and block external tile requests.
 
-To inspect the production output manually, run `npm.cmd run preview` and open `http://127.0.0.1:4173`. Deploy `dist` with an HTML fallback for client-side routes. Serve media with its correct MIME type and byte-range support.
+To inspect the production output locally, run `npm.cmd run preview` and open `http://127.0.0.1:4173`. Preview uses the same FastAPI proxy as dev. With providers disabled, verify that Station Explorer loads the historical archive, Trip Planner loads vehicle presets, and an explicit registry search or journey submission displays the provider-disabled state. In DevTools, these requests should use the frontend origin and the `/api/v1` prefix. For hosted `dist`, configure the production host to forward `/api/v1` to FastAPI, or build with an explicit `VITE_API_BASE_URL` and the corresponding backend CORS configuration. Provide an HTML fallback for client-side routes and serve media with MIME type and byte-range support.
+
+## Location suggestions
+
+Trip Planner starts with San Francisco, CA and San Jose, CA. Its swap control and example journeys update the form without submitting it. Both Drive workspaces share keyboard-accessible offline suggestions from a curated subset of U.S. places, using city names and postal abbreviations. Users can still enter addresses or coordinates directly. The archive matches a selected city's name and state. [U.S. Census Bureau Places Gazetteer reference](https://www.census.gov/geographies/reference-files/2024/geo/gazetter-file.html)
+
+Full street-address suggestions would require an approved provider-backed mode. HeiGIT documents authenticated `GET /pelias/v1/autocomplete` and asks clients to throttle requests. After approval, add a backend autocomplete endpoint that keeps the key server-side, respects the account quota and terms, and requests address results. Debounce input, cancel superseded requests, and use the selected result's returned coordinates on explicit submission. Address coverage depends on the provider's index. The existing one-shot geocode endpoint remains separate. [HeiGIT Pelias documentation](https://playground.heigit.org/) · [HeiGIT account plans](https://account.heigit.org/info/plans)
 
 ## Station Explorer
 
@@ -67,4 +77,4 @@ npm.cmd run api:types
 
 ## Scope
 
-Station Explorer is functional. Other feature pages remain labeled placeholders, including Trip Planner and Vehicle Calculator.
+Station Explorer and Trip Planner are functional. Vehicle Calculator remains a placeholder.

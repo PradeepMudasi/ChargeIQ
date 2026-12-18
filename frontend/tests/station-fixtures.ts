@@ -3,7 +3,7 @@ import type { ArchiveStation, RegistryStation, Source } from '../src/workspaces/
 function archiveStation(id: string, name: string, longitude: number, latitude: number,
   connector: string, technology: string): ArchiveStation {
   return {
-    station_id: id, station_name: name, city: 'Palo Alto', state: 'CA',
+    station_id: id, station_name: name, city: 'Palo Alto', state: 'California',
     longitude, latitude, site_id: 'fixture-site', geo_eligible: true, location_quality: 'plot_ready',
     observed_ports: 3, connector_types: [connector], charging_technologies: [technology],
     sessions: 120, total_energy_kwh: '636.50', first_observed_date: '2018-02-07',

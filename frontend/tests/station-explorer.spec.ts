@@ -6,10 +6,10 @@ const test = base.extend<{ externalRequests: string[] }>({
     const blocked: string[] = [];
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin === baseURL) return route.continue();
-      if (url.origin === 'http://127.0.0.1:8000') {
+      if (url.origin === baseURL && url.pathname.startsWith('/api/v1/')) {
         return route.fulfill({ status: 500, json: { error: { code: 'unexpected_fixture_request', message: 'Unexpected local API request.' } } });
       }
+      if (url.origin === baseURL) return route.continue();
       blocked.push(url.origin);
       return route.abort();
     });
@@ -27,7 +27,7 @@ const tileFailureStyle = {
   sources: { street: { type: 'raster', tiles: ['https://tiles.openfreemap.org/test/{z}/{x}/{y}.png'], tileSize: 256 } },
   layers: [{ id: 'street', type: 'raster', source: 'street' }],
 };
-const apiOrigin = 'http://127.0.0.1:8000/api/v1';
+const apiOrigin = 'http://127.0.0.1:4173/api/v1';
 const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type' };
 
 test.beforeEach(async ({ page }) => {
@@ -39,6 +39,16 @@ test.beforeEach(async ({ page }) => {
     layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#191b20' } },
       { id: 'roads', type: 'line', source: 'roads' }],
   } }));
+});
+
+test('selects a qualified offline city and matches the archived state', async ({ page }) => {
+  await page.goto(explorer);
+  const location = page.getByRole('combobox', { name: 'Station, city or coordinates' });
+  await location.fill('Palo');
+  await page.getByRole('option', { name: 'Palo Alto, CA' }).click();
+  await expect(location).toHaveValue('Palo Alto, CA');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Depot Archive/ })).toBeVisible();
 });
 
 test('searches the archive by coordinates, filters observed equipment, and selects a map marker', async ({ page }) => {
@@ -79,7 +89,7 @@ test('switches basemaps without moving the viewport or losing a selected marker'
   await page.goto(explorer);
   await expect(page.getByText('Street basemap', { exact: true })).toBeVisible();
   await expect(page.getByText('Test street tiles')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Station, city or coordinates' }).fill('Depot');
+  await page.getByRole('combobox', { name: 'Station, city or coordinates' }).fill('Depot');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: /Depot Archive/ }).click();
   const canvas = page.locator('.maplibregl-canvas');
@@ -89,7 +99,7 @@ test('switches basemaps without moving the viewport or losing a selected marker'
   await page.getByRole('button', { name: 'Zoom out' }).click();
   await expect(scale).not.toHaveText(initialScale!);
   const zoomedScale = await scale.textContent();
-  const center = page.getByRole('textbox', { name: 'Station, city or coordinates' });
+  const center = page.getByRole('combobox', { name: 'Station, city or coordinates' });
   await page.getByRole('button', { name: 'Use map center' }).click();
   const savedCenter = await center.inputValue();
 

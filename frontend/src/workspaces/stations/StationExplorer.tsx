@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Crosshair, LocateFixed, Search, SlidersHorizontal, X, Zap } from 'lucide-react';
+import { LocationInput } from '../locations/LocationInput';
+import { cities, matchesState } from '../locations/cities';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { archiveStation, connectorName, distanceMiles, getArchive, getRegistryDetails, looksLikeCoordinates,
@@ -149,12 +151,15 @@ export default function StationExplorer() {
     if (mode === 'registry') return (registry.data?.data.stations ?? [])
       .filter((row) => !applied.vehicle || row.compatibility === 'compatible').map(registryStation);
     const term = applied.location.toLowerCase();
+    const indexedCity = cities.find((city) => city.toLowerCase() === term);
+    const [city, state] = indexedCity?.toLowerCase().split(', ') ?? [];
     return (archive.data?.rows ?? []).flatMap(archiveStation).filter((station) => {
       if (station.mode !== 'archive') return false;
       const row = station.row;
       const matchesLocation = searchCenter
         ? station.point !== null && distanceMiles(searchCenter, station.point) <= Number(applied.radius)
-        : `${station.name} ${row.city ?? ''} ${row.state ?? ''}`.toLowerCase().includes(term);
+        : city && state ? row.city?.trim().toLowerCase() === city && matchesState(state, row.state)
+          : `${station.name} ${row.city ?? ''} ${row.state ?? ''}`.toLowerCase().includes(term);
       return matchesLocation && (!applied.connector || row.connector_types?.includes(applied.connector))
         && (!applied.level || row.charging_technologies?.includes(applied.level));
     });
@@ -223,11 +228,14 @@ export default function StationExplorer() {
           <form className="station-form" onSubmit={submit}>
             <label htmlFor="station-location">{mode === 'archive' ? 'Station, city or coordinates' : 'Place or coordinates'}</label>
             <div className="station-location">
-              <input id="station-location" maxLength={240} value={fields.location} placeholder={mode === 'archive' ? 'Palo Alto or longitude, latitude' : 'Enter a place or longitude, latitude'}
-                onChange={(event) => setFields({ ...fields, location: event.target.value })} />
+              <LocationInput id="station-location" value={fields.location}
+                label={mode === 'archive' ? 'Station, city or coordinates' : 'Place or coordinates'}
+                aria-describedby="station-location-hint" placeholder={mode === 'archive' ? 'Palo Alto or longitude, latitude' : 'Enter a place or longitude, latitude'}
+                onChange={(location) => setFields({ ...fields, location })} />
               <button className="station-icon-button" type="button" aria-label="Use map center" title="Use map center" onClick={() =>
                 setFields({ ...fields, location: centerRef.current.map((coordinate) => coordinate.toFixed(5)).join(', ') })}><Crosshair size={17} /></button>
             </div>
+            <small id="station-location-hint">Offline U.S. city suggestions</small>
             <div className="station-form-actions">
               <label htmlFor="station-radius">Radius (mi)
                 <input id="station-radius" type="number" min={0} max={500} step="any" required value={fields.radius}

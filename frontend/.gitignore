@@ -7,3 +7,11 @@ test-results/
 
 verification/*
 !verification/station-explorer-street-desktop.png
+!verification/trip-planner-desktop.png
+!verification/trip-planner-mobile.png
+!verification/trip-planner-mobile-diagram.png
+!verification/trip-planner-before-desktop.png
+!verification/trip-planner-before-mobile.png
+!verification/trip-planner-motion.webm
+
+/verification/

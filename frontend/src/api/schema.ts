@@ -1498,6 +1498,10 @@ export interface components {
             routing_source: components["schemas"]["Source"];
             /** Routing Attribution */
             routing_attribution: string;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ItineraryLeg */
         ItineraryLeg: {
@@ -1517,6 +1521,11 @@ export interface components {
             plan: components["schemas"]["PlanResult"];
             /** Charging Stations */
             charging_stations: components["schemas"]["StationView"][];
+            /**
+             * Charging Candidates
+             * @default []
+             */
+            charging_candidates: components["schemas"]["StationView"][];
         };
         JsonValue: unknown;
         /** MatchEvidence */
@@ -2112,6 +2121,23 @@ export interface components {
             requests: {
                 [key: string]: unknown;
             };
+            /** Endpoints */
+            endpoints?: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ] | null;
+            reference_route?: components["schemas"]["DrivingRoute"] | null;
+            /**
+             * Registry Sources
+             * @default []
+             */
+            registry_sources: components["schemas"]["Source"][];
         };
         /** ProviderIssue */
         ProviderIssue: {

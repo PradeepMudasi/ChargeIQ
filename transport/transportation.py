@@ -56,6 +56,7 @@ class JourneyResults:
     vehicle: Vehicle
     plan: PlanResult
     charging_stations: tuple[StationView, ...]
+    charging_candidates: tuple[StationView, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,4 +150,8 @@ class TransportationService:
                                      country=country, budget=budget)
         plan = planned.plan
         stations = tuple(station_view(station, vehicle, self.catalog) for station in planned.stations)
-        return result(budget, JourneyResults(vehicle, plan, stations), status=plan.status, errors=plan.provider_errors)
+        selected = {station.station_id: station for station in stations}
+        candidates = tuple(selected[station.station_id] if station.station_id in selected
+                           else station_view(station, vehicle, None) for station in planned.candidates)
+        return result(budget, JourneyResults(vehicle, plan, stations, candidates),
+                      status=plan.status, errors=plan.provider_errors)

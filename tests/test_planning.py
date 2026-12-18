@@ -15,11 +15,12 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from transport.__main__ import main
-from transport.http import ProviderError, RequestBudget
+from transport.http import ProviderError, RequestBudget, Source
 from transport.nlr import NlrClient
-from transport.ors import OrsClient
+from transport.ors import OrsClient, routed_legs
 from transport.planning import PlanOptions, plan_journey
 from transport.scenario import synthetic_journey
+from transport.schemas import RoadLeg, RoutedLegs
 from transport.vehicle import (EXAMPLE_VEHICLES, METERS_PER_MILE, charging_estimate,
                                load_vehicle, single_energy_rate, trip_energy)
 
@@ -400,6 +401,19 @@ class BudgetTests(unittest.TestCase):
             with self.assertRaises(ProviderError) as failure:
                 ors.route_legs((START, END), budget=RequestBudget(1, ors=1))
             self.assertEqual(failure.exception.code, "malformed_response")
+
+    def test_routed_legs_parser_and_constructor_remain_compatible(self):
+        coordinates = (START, (1.5, 0.2), END)
+        payload = route_response(coordinates, [300000], segments=True)
+        legs = (RoadLeg(300000, 15000),)
+        self.assertEqual(routed_legs(payload, 1), legs)
+        self.assertIsNone(RoutedLegs(legs, Source("fixture", "2026-01-01"), "fixture").geometry)
+
+        opener = Mock(return_value=envelope(payload))
+        actual = OrsClient(TOKEN, opener=opener).route_legs((START, END), budget=RequestBudget(1, ors=1))
+        self.assertEqual(actual.legs, legs)
+        self.assertEqual(actual.geometry, {"type": "LineString", "coordinates": coordinates})
+        opener.assert_called_once()
 
 
 if __name__ == "__main__":

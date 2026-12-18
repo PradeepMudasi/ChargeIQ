@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from backend.analytics import ENGINEERING_TABLES, INTELLIGENCE_TABLES
 from backend.app import create_app
 from backend.runtime import Settings
+from backend.schemas import DriveResponse
 from serving.catalog import DEFAULT_ROOT, ROOT
 from test_serving import make_fixture
 from test_transport import KEY, PLACE, POINTS, ROUTE, SEARCH, STATION, http_error
@@ -28,6 +29,7 @@ from test_transport import response as fixture_response
 from transport.nlr import NlrClient
 from transport.ors import OrsClient
 from transport.scenario import synthetic_journey
+from transport.transportation import JourneyResults
 from transport.vehicle import EXAMPLE_VEHICLES, charging_estimate, trip_energy
 
 API = "/api/v1"
@@ -395,7 +397,26 @@ class ProviderTests(ApiTestCase):
         self.assertEqual(data["status"], "feasible")
         self.assertTrue(data["data"]["plan"]["itineraries"][0]["stops"])
         self.assertTrue(data["data"]["charging_stations"])
+        plan = data["data"]["plan"]
+        self.assertEqual(plan["endpoints"], [list(start), list(end)])
+        self.assertEqual(plan["reference_route"]["geometry"]["coordinates"][3], [2.2, 0])
+        self.assertEqual(plan["itineraries"][0]["geometry"]["coordinates"], [[0, 0], [1, 0], [2, 0], [3.5, 0]])
+        self.assertEqual({row["station_id"] for row in data["data"]["charging_candidates"]}, {101, 102, 103})
+        self.assertEqual(plan["registry_sources"][0]["provider"], "AFDC/NLR")
         self.assertEqual(data["requests"]["total"], nlr.request_count + ors.request_count)
+
+        # Older saved responses omit the geometry, endpoints and registry additions.
+        del data["data"]["charging_candidates"]
+        for field in ("endpoints", "reference_route", "registry_sources"):
+            del plan[field]
+        for itinerary in plan["itineraries"]:
+            del itinerary["geometry"]
+        legacy = DriveResponse[JourneyResults].model_validate(data).data
+        self.assertEqual(legacy.charging_candidates, ())
+        self.assertEqual(legacy.plan.registry_sources, ())
+        self.assertIsNone(legacy.plan.reference_route)
+        self.assertIsNone(legacy.plan.endpoints)
+        self.assertIsNone(legacy.plan.itineraries[0].geometry)
 
     def test_invalid_drive_inputs_do_not_call_provider(self):
         for path, payload in (("/geocode", {"text": " "}), ("/geocode", {"text": "Test", "limit": 41}),

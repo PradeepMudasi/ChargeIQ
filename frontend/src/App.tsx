@@ -8,6 +8,7 @@ import { useReducedMotion } from './scenes/motion';
 
 const MapWorkspace = lazy(() => import('./workspaces/MapWorkspace'));
 const StationExplorer = lazy(() => import('./workspaces/stations/StationExplorer'));
+const TripPlanner = lazy(() => import('./workspaces/trips/TripPlanner'));
 const introKey = 'chargeiq.home-intro-seen';
 let seenInMemory = false;
 
@@ -179,7 +180,8 @@ export default function App() {
         {features.map((item) => (
           <Route key={item.path} path={item.path} element={item.workspace
             ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}>
-                {item.path === '/drive/stations' ? <StationExplorer /> : <MapWorkspace key={item.path} {...item} />}
+                {item.path === '/drive/stations' ? <StationExplorer />
+                  : item.path === '/drive/trips' ? <TripPlanner /> : <MapWorkspace key={item.path} {...item} />}
               </Suspense>
             : <FeatureShell key={item.path} {...item} />} />
         ))}

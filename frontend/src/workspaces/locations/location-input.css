@@ -1,0 +1,14 @@
+.location-input { position: relative; min-width: 0; flex: 1; }
+.location-input > input[role="combobox"] { width: 100%; padding-inline-end: 2.25rem; }
+.location-clear {
+  display: grid; place-items: center; position: absolute; top: 50%; right: 3px; translate: 0 -50%;
+  width: 32px; height: 32px; color: inherit; background: transparent; border: 0;
+}
+.location-clear:hover { background: #ffffff14; }
+.location-options {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 5; margin: 2px 0 0; padding: 0;
+  max-height: 115px; overflow-y: auto; background: #212120; color: #f1efe9;
+  border: 1px solid #6b665c; list-style: none;
+}
+.location-options li { min-height: 36px; padding: 8px 10px; cursor: pointer; font-size: .8rem; }
+.location-options li:hover, .location-options li[aria-selected="true"] { background: #45423d; }

@@ -59,6 +59,7 @@ class Itinerary:
     estimated_charging_cost_usd: float | None
     routing_source: Source
     routing_attribution: str
+    geometry: dict | None = None
 
 
 def navigation_url(start, end):

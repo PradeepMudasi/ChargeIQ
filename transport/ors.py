@@ -43,17 +43,22 @@ def driving_route(response):
 
 
 def routed_legs(response, expected):
+    legs, _ = _routed_legs_with_geometry(response, expected)
+    return legs
+
+
+def _routed_legs_with_geometry(response, expected):
     segments = array(features(response)[0]["properties"]["segments"])
     if len(segments) != expected:
         raise ValueError("Unexpected number of route segments")
     legs = tuple(RoadLeg(numeric(segment["distance"]), numeric(segment["duration"])) for segment in segments)
-    _, distance, duration = driving_route(response)
+    geometry, distance, duration = driving_route(response)
     # ORS rounds the summary and each segment independently.
     tolerance = 0.11 * len(legs)
     if (abs(sum(leg.distance_m for leg in legs) - distance) > tolerance
             or abs(sum(leg.duration_s for leg in legs) - duration) > tolerance):
         raise ValueError("Route segments do not reconcile to the summary")
-    return legs
+    return legs, geometry
 
 
 def matrix_values(values, rows, columns):
@@ -95,10 +100,11 @@ class OrsClient(JsonClient):
     def route_legs(self, coordinates, *, budget=None):
         points = positions(coordinates, maximum=50)
         payload = {"coordinates": points, "instructions": True, "units": "m"}
-        legs, source = self.request("route_legs", ROUTING + "/directions/driving-car/geojson",
-                                    lambda response: routed_legs(response, len(points) - 1),
-                                    payload=payload, accept="application/geo+json", budget=budget)
-        return RoutedLegs(legs, source, ATTRIBUTION)
+        (legs, geometry), source = self.request(
+            "route_legs", ROUTING + "/directions/driving-car/geojson",
+            lambda response: _routed_legs_with_geometry(response, len(points) - 1),
+            payload=payload, accept="application/geo+json", budget=budget)
+        return RoutedLegs(legs, source, ATTRIBUTION, geometry)
 
     def matrix(self, coordinates, *, sources=None, destinations=None, budget=None):
         points = positions(coordinates, minimum=1)

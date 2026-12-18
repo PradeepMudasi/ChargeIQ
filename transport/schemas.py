@@ -138,6 +138,7 @@ class RoutedLegs:
     legs: tuple[RoadLeg, ...]
     source: Source
     attribution: str
+    geometry: dict | None = None
 
 
 @dataclass(frozen=True)

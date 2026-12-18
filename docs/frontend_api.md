@@ -36,6 +36,10 @@ Start with two to four concurrent analytical reads per frontend instance and sch
 
 A location is a place string or `[longitude, latitude]` in degrees. Choose `compact`, `touring` or an inline vehicle. Registry filters are access, status, connector and level. Drive envelopes contain `status`, `data_kind`, `data`, `provider_errors` and `requests` by provider and total. Keep usable route data on `partial`. Check the plan's `feasible`, `infeasible` or `insufficient_data` outcome and its issues even on HTTP 200. Display routing attribution and UTC retrieval times with cache flags. Registry status describes a listing. Historical matches describe archived activity. Neither supplies live port availability.
 
+The Trip Planner at `/drive/trips` uses the local vehicle presets and submits a single itinerary request when the user chooses **Plan journey**. `plan.endpoints` contains the resolved origin and destination. `plan.reference_route` is the original road route, while each returned itinerary carries the geometry used to validate that itinerary, including its stops. Draw the selected itinerary geometry when available. A reference-only result can display the returned reference road route. The journey duration is driving time plus charging time. The ranking score also includes the detour penalty.
+
+`charging_candidates` contains the compatible, timed candidates admitted to the planner's road matrix. `charging_stations` retains the registry rows for recommended stops across all returned alternatives. `plan.registry_sources` reports the retrieval time and cache flag for each successful corridor lookup. The backend estimates cost from supported registry tariffs and reports unknown costs as null. The itinerary request accepts no custom rate or station power override. The maximum charging power on the vehicle applies alongside the station's published compatible power.
+
 The request `{"vehicle":"compact","distance_m":125000}` returns this calculation.
 
 ```json

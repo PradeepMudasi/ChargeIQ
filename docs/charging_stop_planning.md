@@ -12,6 +12,12 @@ python -B tests/test_planning.py
 
 The fixture labels its stations, coordinates and roads as synthetic. Its opener replays provider-shaped responses in memory and has no network fallback. A plan without a fixture takes an origin and destination as place text or `longitude,latitude`. The Python entry point is `transport.planning.plan_journey`, which accepts existing clients, a vehicle, optional `PlanOptions` and a shared `RequestBudget`. Text locations use the first matching geocoder result. Explicit positive total and provider budgets are required to enable HTTP attempts for a normal journey. Both bounds apply to geocoding, initial directions, corridor discovery, the matrix, final route validation, and any retries. Cache hits consume zero attempts.
 
+### Trip Planner demonstration
+
+**Open offline demo** in the Trip Planner opens a schematic of the saved San Francisco–San Jose itinerary from the December 17 Phase 10C.2 verification. The Compact EV starts at 32%, stops at AFDC 236309 and reaches the 10% reserve at the destination. The recorded itinerary covers 77,576.7 m and has an unknown charging cost. The evidence preserves ordered leg distances, durations and battery estimates but omits the road coordinates and exact station location. The diagram shows the stop sequence and leg measurements without plotting roads or the station on a geographic map. The example runs without the API and opens only when explicitly selected. [Verification record](phase10c2_verification.md)
+
+Regenerate the synthetic browser fixtures from the repository root with `python -B frontend/tests/generate-trip-fixtures.py` using an environment with the backend dependencies installed. The generator passes in-memory fixture openers to FastAPI's test client and blocks external connections. Playwright fulfills the test street style locally and aborts external tile requests.
+
 Output includes a reference-trip energy estimate, ranked validated itineraries, issues, per-provider attempt counts and provider error codes. Exit code 0 means feasible, 3 means infeasible within a complete evaluated search under the configured bounds, and 4 means the available evidence is insufficient. Invalid input uses code 2. A feasible result can still flag incomplete candidate coverage or unvalidated alternatives. Each validated leg includes a Google Maps directions URL for navigation handoff. The receiving app may choose different roads, so its route can have different energy requirements.
 
 ## Vehicle configuration and formulas
