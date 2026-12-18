@@ -1,14 +1,23 @@
 import { ArrowLeft } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Navigation, type Workspace } from './components';
+import { Navigation, Status, type Workspace } from './components';
 import Demand from './Demand';
 import Occupancy from './Occupancy';
 import Overview from './Overview';
 import Stations from './Stations';
 import './intelligence.css';
+import './advanced.css';
 
-const views = { overview: Overview, demand: Demand, stations: Stations, occupancy: Occupancy };
+const Forecasting = lazy(() => import('./Forecasting'));
+const NetworkEvolution = lazy(() => import('./NetworkEvolution'));
+const Anomalies = lazy(() => import('./Anomalies'));
+const Sustainability = lazy(() => import('./Sustainability'));
+
+const views = {
+  overview: Overview, demand: Demand, stations: Stations, occupancy: Occupancy,
+  forecasting: Forecasting, network: NetworkEvolution, anomalies: Anomalies, sustainability: Sustainability,
+};
 
 export default function Intelligence({ view, title, description }: { view: Workspace; title: string; description: string }) {
   const Content = views[view];
@@ -21,7 +30,7 @@ export default function Intelligence({ view, title, description }: { view: Works
     </div>
     <div className="iq-entry">
       <header className="iq-heading"><div><p className="iq-kicker">ChargeIQ Intelligence</p><h1>{title}</h1></div><p>{description}</p></header>
-      <Content />
+      <Suspense fallback={<Status loading />}><Content /></Suspense>
     </div>
   </main>;
 }

@@ -72,8 +72,8 @@ test('keeps the scene on editorial routes and removes it for map workspaces', as
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip intro' }).click();
   const scene = await page.locator('.scene').elementHandle();
-  await page.getByRole('link', { name: 'Forecasting' }).click();
-  await expect(page.getByRole('heading', { name: 'Forecasting' })).toBeVisible();
+  await page.getByRole('link', { name: 'Data and models' }).click();
+  await expect(page.getByRole('heading', { name: 'Data and models' })).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
   expect(await scene?.evaluate((element) => element === document.querySelector('.scene'))).toBe(true);
   await page.getByRole('link', { name: 'Home', exact: true }).click();
@@ -139,7 +139,7 @@ test('short desktop and expanded navigation can scroll to the last links', async
 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.getByText('More intelligence', { exact: true }).click();
-  const lastLink = page.getByRole('link', { name: 'Revenue' });
+  const lastLink = page.getByRole('link', { name: 'Sustainability & recorded economics' });
   await lastLink.scrollIntoViewIfNeeded();
   await expect(lastLink).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

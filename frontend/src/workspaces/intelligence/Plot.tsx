@@ -7,16 +7,18 @@ export type ChartProps = {
   unit: string;
   labels: string[];
   axisLabels?: string[];
-  series: { name: string; color: string; values: (number | null)[] }[];
+  series: { name: string; color: string; values: (number | null)[]; style?: 'points' | 'dashed'; sparse?: boolean }[];
   kind?: 'line' | 'bar';
   times?: number[];
   gap?: number;
   zoom?: boolean;
+  selectedIndex?: number;
+  onSelectIndex?: (index: number) => void;
 };
 
 const edge = { left: 53, top: 13, bottom: 36, right: 15 };
 
-export default function Plot({ label, unit, labels, axisLabels, series, kind = 'line', times, gap, zoom }: ChartProps) {
+export default function Plot({ label, unit, labels, axisLabels, series, kind = 'line', times, gap, zoom, selectedIndex, onSelectIndex }: ChartProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const description = useId();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -27,8 +29,10 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
   const last = labels.length - 1;
   const first = Math.min(extent?.[0] ?? 0, last);
   const end = Math.min(extent?.[1] ?? last, last);
-  const active = Math.max(first, Math.min(position ?? end, end));
+  const inspected = position ?? selectedIndex;
+  const active = Math.max(first, Math.min(inspected ?? end, end));
   const visible = series.filter(item => !hidden.includes(item.name));
+  const inspectable = visible.filter(item => !item.sparse || item.values[active] != null);
   const span = Math.max(1, (times?.[end] ?? end) - (times?.[first] ?? first));
   const plotWidth = Math.max(1, size.width - edge.left - edge.right);
   const plotHeight = Math.max(1, size.height - edge.top - edge.bottom);
@@ -56,25 +60,33 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
     element.height = height * ratio;
     context.scale(ratio, ratio);
     let peak = 0;
+    let trough = 0;
     for (const item of visible) {
-      for (let i = first; i <= end; i++) peak = Math.max(peak, item.values[i] ?? 0);
+      for (let i = first; i <= end; i++) {
+        const value = item.values[i] ?? 0;
+        peak = Math.max(peak, value);
+        trough = Math.min(trough, value);
+      }
     }
-    const magnitude = 10 ** Math.floor(Math.log10((peak || 1) / 4));
-    const step = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= peak / 4)! * magnitude;
-    const maximum = step * 4;
+    const interval = ((peak - trough) || 1) / 4;
+    const magnitude = 10 ** Math.floor(Math.log10(interval));
+    const step = ([1, 2, 2.5, 5].find(value => value >= interval / magnitude) ?? 10) * magnitude;
+    const lowTick = Math.floor(trough / step);
+    const highTick = Math.ceil((peak || (trough === 0 ? 1 : 0)) / step);
+    const scale = step * (highTick - lowTick);
     const bottom = edge.top + plotHeight;
-    const y = (value: number) => bottom - value / maximum * plotHeight;
+    const y = (value: number) => bottom - (value - lowTick * step) / scale * plotHeight;
     context.font = '11px Manrope Variable, sans-serif';
     context.textAlign = 'right';
     context.textBaseline = 'middle';
     context.fillStyle = '#544f48';
-    context.strokeStyle = '#d6cfc4';
     context.lineWidth = 1;
     const axis = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
-    for (let tick = 0; tick <= 4; tick++) {
+    for (let tick = lowTick; tick <= highTick; tick++) {
       const level = y(tick * step);
       context.fillText(axis.format(tick * step), edge.left - 8, level, edge.left - 10);
       context.beginPath();
+      context.strokeStyle = tick === 0 ? '#a69b8c' : '#d6cfc4';
       context.moveTo(edge.left, level);
       context.lineTo(width - edge.right, level);
       context.stroke();
@@ -93,20 +105,24 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
       context.fillText(text, left, bottom + 9, 112);
       previousEdge = left + textWidth + 8;
     }
-    visible.forEach((item, seriesIndex) => {
+    visible.forEach(item => {
       context.strokeStyle = item.color;
       context.fillStyle = item.color;
       context.lineWidth = 2;
+      context.setLineDash(item.style === 'dashed' ? [5, 4] : []);
       context.beginPath();
       let previous = -2;
-      const bar = Math.max(1, Math.min(48, bucket * 0.76 / visible.length));
       for (let i = first; i <= end; i++) {
         const value = item.values[i];
         if (value == null) continue;
         const px = x(i);
         const py = y(value);
-        if (kind === 'bar') {
-          context.fillRect(px + (seriesIndex - visible.length / 2) * bar, py, Math.max(1, bar - 1), bottom - py);
+        if (item.style === 'points') {
+          context.fillRect(px - 2, py - 2, 4, 4);
+        } else if (kind === 'bar') {
+          const group = visible.filter(series => series.values[i] != null || !series.sparse);
+          const bar = Math.max(1, Math.min(48, bucket * 0.76 / group.length));
+          context.fillRect(px + (group.indexOf(item) - group.length / 2) * bar, py, Math.max(1, bar - 1), y(0) - py);
         } else {
           const separated = i !== previous + 1 || (gap !== undefined && times &&
             times[i]! - times[previous]! > gap);
@@ -121,7 +137,8 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
       }
       context.stroke();
     });
-    if (position !== null) {
+    context.setLineDash([]);
+    if (inspected != null && inspected >= first && inspected <= end) {
       context.strokeStyle = '#312d26';
       context.lineWidth = 1;
       context.beginPath();
@@ -131,19 +148,22 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
     }
   });
 
-  function inspect(event: PointerEvent<HTMLCanvasElement>) {
+  function inspect(event: PointerEvent<HTMLCanvasElement>, select = false) {
     if (!visible.length) return;
     const pointer = event.clientX - event.currentTarget.getBoundingClientRect().left;
     let nearest = first;
     for (let i = first + 1; i <= end; i++) {
       if (Math.abs(x(i) - pointer) < Math.abs(x(nearest) - pointer)) nearest = i;
     }
-    setPosition(nearest);
+    if (select && onSelectIndex) {
+      setPosition(null);
+      onSelectIndex(nearest);
+    } else setPosition(nearest);
   }
 
   function narrow() {
     const length = Math.ceil((end - first + 1) / 2);
-    const center = position === null ? Math.round((first + end) / 2) : active;
+    const center = inspected == null ? Math.round((first + end) / 2) : active;
     const start = Math.max(first, Math.min(center - Math.floor(length / 2), end - length + 1));
     setExtent([start, start + length - 1]);
   }
@@ -160,16 +180,23 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
         <button type="button" onClick={() => setExtent(null)} disabled={extent === null}>Reset zoom</button>
       </div>}
     </div>
-    <canvas aria-hidden="true" ref={canvas} onPointerMove={event => { if (event.pointerType === 'mouse') inspect(event); }} onPointerDown={inspect}
+    <canvas aria-hidden="true" ref={canvas} onPointerMove={event => { if (event.pointerType === 'mouse') inspect(event); }}
+      onPointerLeave={() => { if (onSelectIndex) setPosition(null); }} onPointerDown={event => inspect(event, true)}
       className={reduced ? '' : 'iq-plot-reveal'} />
     <div className="iq-inspection">
       <output id={description} aria-live="off"><strong>{labels[active]}</strong>
-        {visible.map(item => <span key={item.name}>{item.name} · {item.values[active] == null ? 'Missing' : numberLabel(item.values[active]) + ' ' + unit}</span>)}
+        {inspectable.map(item => <span key={item.name}>{item.name} · {item.values[active] == null ? 'Missing' : numberLabel(item.values[active]) + ' ' + unit}</span>)}
       </output>
       {first < end && <label>Inspect {label.toLowerCase()}
         <input type="range" min={first} max={end} value={active} aria-describedby={description}
-          aria-valuetext={[labels[active], ...visible.map(item => item.name + ' ' + (item.values[active] == null ? 'missing' : numberLabel(item.values[active]) + ' ' + unit))].join(', ')}
-          onChange={event => setPosition(Number(event.target.value))} />
+          aria-valuetext={[labels[active], ...inspectable.map(item => item.name + ' ' + (item.values[active] == null ? 'missing' : numberLabel(item.values[active]) + ' ' + unit))].join(', ')}
+          onChange={event => {
+            const index = Number(event.target.value);
+            if (onSelectIndex) {
+              setPosition(null);
+              onSelectIndex(index);
+            } else setPosition(index);
+          }} />
       </label>}
     </div>
   </div>;

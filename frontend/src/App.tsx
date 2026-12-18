@@ -1,6 +1,6 @@
 import { ArrowUpRight, ChevronDown, Compass, Gauge, Layers3, RotateCcw, SkipForward, Zap } from 'lucide-react';
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, matchPath, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, matchPath, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { FeatureShell } from './layouts/CinematicShell';
 import { featureGroups, features, type Feature } from './routes';
 import { SceneEngine } from './scenes/SceneEngine';
@@ -15,6 +15,8 @@ const Intelligence = lazy(() => import('./workspaces/intelligence/Intelligence')
 const intelligencePaths: Record<string, Workspace> = {
   '/intelligence/overview': 'overview', '/intelligence/demand': 'demand',
   '/intelligence/stations': 'stations', '/intelligence/occupancy': 'occupancy',
+  '/intelligence/forecasting': 'forecasting', '/intelligence/network': 'network',
+  '/intelligence/anomalies': 'anomalies', '/intelligence/sustainability': 'sustainability',
 };
 const introKey = 'chargeiq.home-intro-seen';
 let seenInMemory = false;
@@ -110,7 +112,7 @@ export default function App() {
   const reduced = useReducedMotion();
   const home = location.pathname === '/';
   const feature = features.find(({ path }) => matchPath(path, location.pathname));
-  const workspace = Boolean(feature?.workspace);
+  const workspace = Boolean(feature?.workspace) || location.pathname === '/intelligence/revenue';
   const [intro, setIntro] = useState<Intro>(() => {
     const playing = home && !reduced && !introSeen();
     return { playing, requested: playing, run: 0, progress: 0 };
@@ -195,6 +197,7 @@ export default function App() {
               </Suspense>
             : <FeatureShell key={item.path} {...item} />} />
         ))}
+        <Route path="/intelligence/revenue" element={<Navigate to="/intelligence/sustainability" replace />} />
         <Route path="*" element={<FeatureShell group="ChargeIQ" title="Page unavailable" description="Return home to explore ChargeIQ." />} />
       </Routes>
     </div>

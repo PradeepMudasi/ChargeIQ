@@ -19,17 +19,16 @@ export const featureGroups = [
     primary: [
       { path: '/intelligence/overview', title: 'Network overview', workspace: true, description: 'Read a historical portrait of charging activity and the infrastructure observed in the archive.' },
       { path: '/intelligence/demand', title: 'Demand analytics', workspace: true, description: 'Follow charging sessions and delivered energy across the Pacific calendar.' },
-      { path: '/intelligence/forecasting', title: 'Forecasting', description: 'Review historical forecasts and held-out model predictions.' },
+      { path: '/intelligence/forecasting', title: 'Forecasting', workspace: true, description: 'Compare day-ahead charging forecasts with actual outcomes and seasonal baselines.' },
     ],
     additional: [
       { path: '/intelligence/stations', title: 'Station analytics', workspace: true, description: 'Rank and compare individual charging device records across their observed histories.' },
       { path: '/intelligence/geography', title: 'Site geography', workspace: true, description: 'Explore the geography of archived charging sites.' },
       { path: '/intelligence/occupancy', title: 'Occupancy analytics', workspace: true, description: 'Inspect historical connected-port activity across the network and individual devices.' },
       { path: '/intelligence/infrastructure', title: 'Infrastructure planning', description: 'Explore archived evidence and model capacity scenarios.' },
-      { path: '/intelligence/network', title: 'Network evolution', description: 'Follow changes in the historical charging network.' },
-      { path: '/intelligence/anomalies', title: 'Anomalies', description: 'Explore unusual patterns in the archived observations.' },
-      { path: '/intelligence/sustainability', title: 'Sustainability', description: 'Review source-reported environmental estimates and coverage.' },
-      { path: '/intelligence/revenue', title: 'Revenue', description: 'Review historical fees by currency and coverage.' },
+      { path: '/intelligence/network', title: 'Network evolution', workspace: true, description: 'Trace changes in observed charging devices, ports, and historical charging activity.' },
+      { path: '/intelligence/anomalies', title: 'Anomaly detection', workspace: true, description: 'Inspect archived spikes and drops against earlier observations from the same weekday.' },
+      { path: '/intelligence/sustainability', title: 'Sustainability & recorded economics', workspace: true, description: 'Explore delivered energy, source-estimated environmental savings, and recorded fees by currency.' },
     ],
   },
   {

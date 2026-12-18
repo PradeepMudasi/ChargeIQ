@@ -9,12 +9,17 @@ export const intelligenceTabs = [
   { key: 'demand', label: 'Demand' },
   { key: 'stations', label: 'Stations' },
   { key: 'occupancy', label: 'Occupancy' },
+  { key: 'forecasting', label: 'Forecasting' },
+  { key: 'network', label: 'Evolution' },
+  { key: 'anomalies', label: 'Anomalies' },
+  { key: 'sustainability', label: 'Sustainability' },
 ] as const;
 export type Workspace = typeof intelligenceTabs[number]['key'];
 
 export function Navigation() {
   return <nav className="iq-nav" aria-label="Intelligence workspaces">
-    {intelligenceTabs.map(tab => <NavLink key={tab.key} to={'/intelligence/' + tab.key}>{tab.label}</NavLink>)}
+    {[intelligenceTabs.slice(0, 4), intelligenceTabs.slice(4)].map(group =>
+      <div key={group[0]?.key}>{group.map(tab => <NavLink key={tab.key} to={'/intelligence/' + tab.key} end>{tab.label}</NavLink>)}</div>)}
   </nav>;
 }
 
@@ -66,21 +71,25 @@ export function MetricSwitch({ value, change }: { value: DemandMetric; change: (
   </div>;
 }
 
-export function StationFilter({ stations, value, change, disabled }: {
-  stations: Station[]; value: string; change: (station: string) => void; disabled?: boolean;
+export function StationFilter({ stations, value, change, disabled, allLabel = 'Entire network' }: {
+  stations: Station[]; value: string; change: (station: string) => void; disabled?: boolean; allLabel?: string;
 }) {
   return <label>Device record<select value={value} disabled={disabled} onChange={event => change(event.target.value)}>
-    <option value="">Entire network</option>
+    <option value="">{allLabel}</option>
     {stations.flatMap(row => row.station_id ? [<option key={row.station_id} value={row.station_id}>
       {stationName(row)} · {row.first_observed_date ?? 'Unknown date'} · {stationKey(row)}
     </option>] : [])}
   </select></label>;
 }
 
-export function DateFilter({ value, apply, month = false, hint, maxDays }: {
-  value: Dates; apply: (dates: Dates) => void; month?: boolean; hint?: string; maxDays?: number;
+export function DateFilter({ value, apply, month = false, year = false, hint, maxDays }: {
+  value: Dates; apply: (dates: Dates) => void; month?: boolean; year?: boolean; hint?: string; maxDays?: number;
 }) {
-  const unit = month ? 7 : 10;
+  const unit = year ? 4 : month ? 7 : 10;
+  const label = year ? 'year' : month ? 'month' : 'date';
+  const type = year ? 'text' : month ? 'month' : 'date';
+  const yearInput = year ? { pattern: '[1-9][0-9]{3}', maxLength: 4, inputMode: 'numeric' as const, placeholder: 'YYYY' } : {};
+  const suffix = year ? '-01-01' : month ? '-01' : '';
   const [from, setFrom] = useState(value.date_from?.slice(0, unit) ?? '');
   const [to, setTo] = useState(value.date_to?.slice(0, unit) ?? '');
   const [error, setError] = useState('');
@@ -91,11 +100,11 @@ export function DateFilter({ value, apply, month = false, hint, maxDays }: {
       return setError('Choose a start and end within ' + maxDays + ' calendar days.');
     }
     setError('');
-    apply({ date_from: from ? from + (month ? '-01' : '') : undefined, date_to: to ? to + (month ? '-01' : '') : undefined });
+    apply({ date_from: from ? from + suffix : undefined, date_to: to ? to + suffix : undefined });
   }
   return <form className="iq-dates" onSubmit={submit}>
-    <label>{month ? 'From month' : 'From date'}<input type={month ? 'month' : 'date'} value={from} onChange={event => setFrom(event.target.value)} /></label>
-    <label>{month ? 'Through month' : 'Through date'}<input type={month ? 'month' : 'date'} value={to} onChange={event => setTo(event.target.value)} /></label>
+    <label>From {label}<input type={type} {...yearInput} value={from} onChange={event => setFrom(event.target.value)} /></label>
+    <label>Through {label}<input type={type} {...yearInput} value={to} onChange={event => setTo(event.target.value)} /></label>
     <button className="iq-action">Apply dates</button>
     <button type="button" onClick={() => {
       setError('');

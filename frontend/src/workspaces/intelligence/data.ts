@@ -6,6 +6,7 @@ export type Schema = components['schemas'];
 export type Station = Schema['StationsRow'];
 export type ArchivePage = { dataset: string; content_id: string; coverage: Record<string, unknown> };
 export type Dates = { date_from?: string; date_to?: string };
+export type ForecastTarget = 'energy_kwh' | 'sessions';
 type Params = Dates & { filter?: string[]; sort?: string; descending?: boolean };
 type Page<T> = ArchivePage & { rows: T[]; next_offset: number | null };
 type Request<T> = (query: Params & { limit: number; offset: number }, signal: AbortSignal) => Promise<{ data?: Page<T> }>;
@@ -43,13 +44,19 @@ export const read = {
   hourly: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/demand/hourly', { params: { query }, signal }), { sort: 'start_hour' }, signal),
   stations: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/stations', { params: { query }, signal }), {}, signal),
   sites: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/geography/sites', { params: { query }, signal }), {}, signal),
-  network: (grain: string, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/network/evolution', { params: { query }, signal }), { filter: ['period_grain=' + grain], sort: 'period_start' }, signal),
+  network: (grain: string, signal: AbortSignal, dates: Dates = {}) => pages((query, signal) => api.GET('/intelligence/network/evolution', { params: { query }, signal }), { ...dates, filter: ['period_grain=' + grain], sort: 'period_start' }, signal),
   monthly: (station: string, dates: Dates, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/stations/monthly', { params: { query }, signal }), { ...dates, filter: ['station_id=' + station], sort: 'period_start' }, signal),
   occupancy: (station: string, dates: Dates, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/occupancy/hourly', { params: { query }, signal }), { ...dates, filter: scope(station), sort: 'hour_epoch' }, signal),
   peak: (station: string, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/occupancy/hourly', { params: { query }, signal }), { filter: scope(station), sort: 'peak_occupied_ports', descending: true }, signal, 1, true),
   profile: (station: string, season: string, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/occupancy/profiles', { params: { query }, signal }), { filter: [...scope(station), 'season=' + season] }, signal),
   compare: async (station_id: string[], signal: AbortSignal) => required((await api.GET('/intelligence/stations/compare', { params: { query: { station_id } }, signal })).data),
   provenance: async (signal: AbortSignal) => required((await api.GET('/engineering/provenance', { signal })).data),
+  forecastMetrics: (signal: AbortSignal) => pages((query, signal) => api.GET('/engineering/ml-evaluation', { params: { query }, signal }), {}, signal),
+  forecastHoldout: (target: ForecastTarget, model: string, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/forecasts/holdout', { params: { query }, signal }), { filter: ['prediction_target=' + target, 'model=' + model], sort: 'target_date' }, signal),
+  forecastCutoff: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/forecasts/cutoff', { params: { query }, signal }), {}, signal),
+  anomalies: (target: ForecastTarget, dates: Dates, signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/anomalies', { params: { query }, signal }), { ...dates, filter: ['metric=' + target], sort: 'start_date' }, signal),
+  sustainability: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/sustainability', { params: { query }, signal }), {}, signal),
+  recordedFees: (signal: AbortSignal) => pages((query, signal) => api.GET('/intelligence/revenue', { params: { query }, signal }), {}, signal),
 };
 
 function scope(station: string) {
@@ -65,10 +72,12 @@ export const useProvenance = (enabled = true) => useArchive(['provenance'], read
 
 export const count = new Intl.NumberFormat('en-US');
 export const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const detail = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 export const precise = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
 const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 export const dateLabel = (date?: string | null) => date ? calendar.format(new Date(date + 'T00:00:00Z')) : '—';
 export const numberLabel = (value?: number | string | null) => value == null ? '—' : decimal.format(Number(value));
+export const detailLabel = (value?: number | string | null) => value == null ? '—' : detail.format(Number(value));
 export const hourLabel = (hour: number) => String(hour).padStart(2, '0') + ':00';
 export const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const weekday = (date: string) => (new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7;
