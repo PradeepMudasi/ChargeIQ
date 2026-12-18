@@ -11,7 +11,7 @@ export const featureGroups = [
     primary: [
       { path: '/drive/stations', title: 'Station explorer', workspace: true, description: 'Find charging stations and inspect registry listings.' },
       { path: '/drive/trips', title: 'Trip planner', workspace: true, description: 'Plan electric journeys and evaluate charging stops.' },
-      { path: '/drive/vehicle-calculator', title: 'Vehicle calculator', description: 'Estimate energy use, range, and charging time.' },
+      { path: '/drive/vehicle-calculator', title: 'Vehicle calculator', workspace: true, description: 'Estimate energy use, range, and charging time.' },
     ],
   },
   {

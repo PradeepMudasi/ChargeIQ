@@ -1,8 +1,9 @@
 import { ArrowLeftRight, ArrowRight, ChevronDown, Navigation, SlidersHorizontal } from 'lucide-react';
 import { LocationInput } from '../locations/LocationInput';
+import { Link } from 'react-router-dom';
 import { exampleJourneys } from '../locations/cities';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { connectors, numericVehicleFields, vehicleFields, type Draft, type Errors, type Preset } from './data';
+import { connectors, numericVehicleFields, validateVehicle, vehicleFields, type Draft, type Errors, type Preset } from './data';
 
 export function TripConfiguration({ draft, setDraft, profile, chooseProfile, markCustom, errors,
   pending, onSubmit, onCancel, onDemo, demo, collapsed, setCollapsed }: {
@@ -20,6 +21,8 @@ export function TripConfiguration({ draft, setDraft, profile, chooseProfile, mar
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
 }) {
+  const vehicleErrors: Errors = {};
+  const calculatorVehicle = validateVehicle(draft, vehicleErrors);
   const [advanced, setAdvanced] = useState(false);
   const errorSummary = useRef<HTMLParagraphElement>(null);
   const advancedError = Boolean(errors.maxStops || errors.corridor || errors.plugs
@@ -140,6 +143,9 @@ export function TripConfiguration({ draft, setDraft, profile, chooseProfile, mar
               <Navigation size={16} aria-hidden="true" />{pending ? 'Planning journey…' : 'Plan journey'}<ArrowRight size={17} aria-hidden="true" />
             </button>
             <div className="trip-secondary-actions">
+              {!Object.keys(vehicleErrors).length && <Link to="/drive/vehicle-calculator" state={{ vehicle: calculatorVehicle }}>
+                Open in vehicle calculator
+              </Link>}
               {pending && <button type="button" onClick={onCancel}>Cancel request</button>}
             </div>
           </footer>

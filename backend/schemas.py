@@ -122,6 +122,7 @@ class VehicleCalculation(BaseModel):
     data_kind: Literal["vehicle_estimate"] = "vehicle_estimate"
     trip: TripEnergy | None = None
     charging: ChargingEstimate | None = None
+    starting_usable_range_km: float | None = None
 
 
 class DatasetStatus(BaseModel):

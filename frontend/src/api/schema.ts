@@ -2777,6 +2777,8 @@ export interface components {
             data_kind: "vehicle_estimate";
             trip?: components["schemas"]["TripEnergy"] | null;
             charging?: components["schemas"]["ChargingEstimate"] | null;
+            /** Starting Usable Range Km */
+            starting_usable_range_km?: number | null;
         };
         /** VehicleRequest */
         VehicleRequest: {
@@ -2786,6 +2788,8 @@ export interface components {
             distance_m?: number | null;
             /** Battery Kwh */
             battery_kwh?: number | null;
+            /** Target Soc Percent */
+            target_soc_percent?: number | null;
             /** Station Kw */
             station_kw?: number | null;
             /** Rate Usd Per Kwh */

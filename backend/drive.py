@@ -1,6 +1,6 @@
 """Drive endpoints backed by the existing transportation and vehicle services."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Request
@@ -79,17 +79,20 @@ class VehicleRequest(Input):
     vehicle: VehicleSpec
     distance_m: float | None = Field(None, strict=True, ge=0, le=1e9)
     battery_kwh: float | None = Field(None, strict=True, ge=0)
+    target_soc_percent: float | None = Field(None, strict=True, ge=0, le=100)
     station_kw: float | None = Field(None, strict=True, ge=.001, le=10_000)
     rate_usd_per_kwh: float | None = Field(None, strict=True, ge=0, le=1e6)
 
     @model_validator(mode="after")
     def validate_calculation(self):
-        if self.distance_m is None and self.battery_kwh is None:
-            raise ValueError("A driving distance or battery energy is required.")
+        if self.distance_m is None and self.battery_kwh is None and self.target_soc_percent is None:
+            raise ValueError("A driving distance, battery energy or target charge is required.")
         if self.battery_kwh is not None:
+            if self.target_soc_percent is not None:
+                raise ValueError("Supply battery energy or a target charge, but not both.")
             numeric(self.battery_kwh, 0, vehicle(self.vehicle).usable_capacity_kwh)
-        elif self.station_kw is not None or self.rate_usd_per_kwh is not None:
-            raise ValueError("Charging assumptions require battery energy.")
+        elif self.target_soc_percent is None and (self.station_kw is not None or self.rate_usd_per_kwh is not None):
+            raise ValueError("Charging assumptions require battery energy or a target charge.")
         return self
 
 
@@ -204,9 +207,13 @@ async def vehicles():
 async def calculations(payload: VehicleRequest):
     config = vehicle(payload.vehicle)
     trip = None if payload.distance_m is None else trip_energy(config, payload.distance_m)
-    charging = None if payload.battery_kwh is None else charging_estimate(
-        config, payload.battery_kwh, payload.station_kw, payload.rate_usd_per_kwh)
-    return VehicleCalculation(trip=trip, charging=charging)
+    battery_kwh = payload.battery_kwh
+    if payload.target_soc_percent is not None:
+        battery_kwh = max(0, config.energy_at(payload.target_soc_percent) - config.starting_kwh)
+    charging = None if battery_kwh is None else charging_estimate(
+        config, battery_kwh, payload.station_kw, payload.rate_usd_per_kwh)
+    usable_range = None if trip is None else replace(config, reserve_soc_percent=0).range_km(config.starting_kwh)
+    return VehicleCalculation(trip=trip, charging=charging, starting_usable_range_km=usable_range)
 
 
 @router.post("/station-history", response_model=HistoryResponse,

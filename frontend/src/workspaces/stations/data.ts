@@ -88,9 +88,20 @@ export async function getArchive(signal: AbortSignal) {
     contentId = page.content_id;
     coverage = page.coverage;
     rows.push(...page.rows);
-    if (page.next_offset === null || page.next_offset <= offset) return { rows, coverage };
+    if (page.next_offset === null || page.next_offset <= offset) return { rows, coverage, contentId };
     offset = page.next_offset;
   }
+}
+
+export async function getArchiveProfile(stationId: string, contentId: string | undefined, signal: AbortSignal) {
+  const response = await api.GET('/intelligence/occupancy/profiles', {
+    signal, params: { query: { filter: ['scope=station', `station_id=${stationId}`, 'season=all'], limit: 200 } },
+  });
+  const page = requireData(response.data);
+  if (contentId && page.content_id !== contentId) {
+    throw new ApiError(409, { code: 'snapshot_changed', message: 'The archive changed. Reload Station Explorer to compare the same snapshot.' });
+  }
+  return page;
 }
 
 export async function searchRegistry(body: RegistrySearch, signal: AbortSignal) {

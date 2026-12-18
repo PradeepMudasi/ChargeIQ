@@ -8,6 +8,7 @@ import { archiveStation, connectorName, distanceMiles, getArchive, getRegistryDe
   parseCoordinates, registryConnectors, registryStation, searchRegistry,
   type Coordinates, type RegistrySearch, type Source, type Station } from './data';
 import { archiveCenter, StationMap } from './StationMap';
+import { ArchivedStationHistory, RegistryStationHistory } from './StationHistory';
 import './station-explorer.css';
 
 type Mode = Station['mode'];
@@ -16,7 +17,6 @@ type SearchFields = { location: string; radius: string; connector: string; level
 const initialFields: SearchFields = { location: '', radius: '5', connector: '', level: '', vehicle: '' };
 const registryLevels = { '1': 'Level 1', '2': 'Level 2', dc_fast: 'DC fast' };
 const registryStatus: Record<string, string> = { E: 'Operational listing', P: 'Planned listing', T: 'Temporarily unavailable listing' };
-const number = new Intl.NumberFormat();
 const explicitQuery = { retry: false, refetchOnMount: false, refetchOnReconnect: false } as const;
 
 function sourceDescription(source: Source) {
@@ -44,8 +44,8 @@ function Facts({ items }: { items: [string, string | number | null | undefined][
   );
 }
 
-function StationDetails({ station, source, vehicle, onClose }: {
-  station: Station; source?: Source; vehicle: SearchFields['vehicle']; onClose: () => void;
+function StationDetails({ station, source, vehicle, contentId, onClose }: {
+  station: Station; source?: Source; vehicle: SearchFields['vehicle']; contentId?: string; onClose: () => void;
 }) {
   const registry = station.mode === 'registry' ? station.row : undefined;
   const detail = useQuery({
@@ -56,8 +56,6 @@ function StationDetails({ station, source, vehicle, onClose }: {
   const details = detail.data?.data;
   const row = details?.station ?? registry;
   const archive = station.mode === 'archive' ? station.row : undefined;
-  const history = row?.historical;
-  const historicalSummary = history?.summary;
   const compatibility = registry?.compatibility;
 
   return (
@@ -69,17 +67,17 @@ function StationDetails({ station, source, vehicle, onClose }: {
       <h2 id="station-details-title">{row?.name ?? station.name}</h2>
       {archive && (
         <>
-          <Facts items={[
-            ['Location', [archive.city, archive.state].filter(Boolean).join(', ')],
-            ['Observed connectors', archive.connector_types?.join(', ')],
-            ['Observed technology', archive.charging_technologies?.join(', ')],
-            ['Observed ports', archive.observed_ports],
-            ['Recorded sessions', archive.sessions === null ? null : number.format(archive.sessions)],
-            ['Delivered energy', archive.total_energy_kwh === null ? null : `${archive.total_energy_kwh.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')} kWh`],
-            ['First observation', archive.first_observed_date],
-            ['Last observation', archive.last_observed_date],
-          ]} />
-          <p className="station-note">Archive observations only. Current equipment and availability are unverified.</p>
+          <p className="station-note">{[archive.city, archive.state].filter(Boolean).join(', ')}</p>
+          <ArchivedStationHistory station={archive} contentId={contentId} />
+          <details className="station-archived-equipment">
+            <summary>Archived equipment</summary>
+            <Facts items={[
+              ['Observed connectors', archive.connector_types?.join(', ')],
+              ['Observed technology', archive.charging_technologies?.join(', ')],
+              ['Observed ports', archive.observed_ports],
+            ]} />
+            <p className="station-note">Current equipment and availability are unverified.</p>
+          </details>
         </>
       )}
       {row && (
@@ -102,20 +100,7 @@ function StationDetails({ station, source, vehicle, onClose }: {
           ]} />
           <p className="station-note">Registry listing only. Live availability, pricing, and charging speed are unverified.</p>
           {(details?.source ?? source) && <p className="station-note">{sourceDescription((details?.source ?? source)!)}</p>}
-          <div className="station-history">
-            <h3>Historical observations</h3>
-            {history?.match.status === 'matched' && historicalSummary ? (
-              <Facts items={[
-                ['Match confidence', history.match.confidence],
-                ['Observation dates', `${historicalSummary.first_arrival_date} to ${historicalSummary.last_arrival_date}`],
-                ['Recorded sessions', number.format(historicalSummary.sessions)],
-                ['Observed ports', historicalSummary.observed_ports],
-              ]} />
-            ) : <p className="station-note">{history?.status === 'ambiguous'
-              ? 'Multiple historical sites matched. No profile is shown.'
-              : history?.status === 'catalog_unavailable' ? 'The historical catalog is unavailable.'
-                : 'No verified match to the charging archive.'}</p>}
-          </div>
+          <RegistryStationHistory history={row.historical} />
         </>
       )}
     </aside>
@@ -305,7 +290,7 @@ export default function StationExplorer() {
           </section>
         </div>
       </aside>
-      {selected && <StationDetails key={selected.key} station={selected} source={registry.data?.data.source}
+      {selected && <StationDetails key={selected.key} station={selected} source={registry.data?.data.source} contentId={archive.data?.contentId}
         vehicle={applied.vehicle} onClose={() => setSelection(null)} />}
     </main>
   );

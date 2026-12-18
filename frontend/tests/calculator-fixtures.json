@@ -1,0 +1,205 @@
+{
+  "presets": {
+    "compact": {
+      "usable_capacity_kwh": 50.0,
+      "starting_soc_percent": 80.0,
+      "reserve_soc_percent": 10.0,
+      "consumption_wh_per_km": 170.0,
+      "compatible_connectors": [
+        "J1772",
+        "J1772COMBO"
+      ],
+      "max_charging_kw": 100.0,
+      "charging_efficiency": 0.9,
+      "preferred_limit_percent": 80.0
+    },
+    "touring": {
+      "usable_capacity_kwh": 78.0,
+      "starting_soc_percent": 90.0,
+      "reserve_soc_percent": 12.0,
+      "consumption_wh_per_km": 210.0,
+      "compatible_connectors": [
+        "TESLA"
+      ],
+      "max_charging_kw": 180.0,
+      "charging_efficiency": 0.92,
+      "preferred_limit_percent": 85.0
+    }
+  },
+  "default": {
+    "request": {
+      "vehicle": {
+        "usable_capacity_kwh": 50.0,
+        "starting_soc_percent": 80.0,
+        "reserve_soc_percent": 10.0,
+        "consumption_wh_per_km": 170.0,
+        "compatible_connectors": [
+          "J1772",
+          "J1772COMBO"
+        ],
+        "max_charging_kw": 100.0,
+        "charging_efficiency": 0.9,
+        "preferred_limit_percent": 90
+      },
+      "distance_m": 125000,
+      "target_soc_percent": 90,
+      "station_kw": 100
+    },
+    "response": {
+      "data_kind": "vehicle_estimate",
+      "trip": {
+        "distance_m": 125000.0,
+        "driving_energy_kwh": 21.25,
+        "starting_battery_kwh": 40.0,
+        "reserve_kwh": 5.0,
+        "starting_range_km": 205.8823529411765,
+        "preferred_limit_range_km": 235.29411764705884,
+        "no_stop_arrival_soc_percent": 37.5,
+        "reserve_shortfall_kwh": 0.0,
+        "no_stop_feasible": true
+      },
+      "charging": {
+        "battery_energy_added_kwh": 5.0,
+        "electricity_delivered_kwh": 5.555555555555555,
+        "station_power_kw": 100.0,
+        "effective_power_kw": 100.0,
+        "duration_s": 200.0,
+        "rate_usd_per_kwh": null,
+        "cost_usd": null
+      },
+      "starting_usable_range_km": 235.29411764705884
+    }
+  },
+  "shortfall": {
+    "request": {
+      "vehicle": {
+        "usable_capacity_kwh": 50.0,
+        "starting_soc_percent": 80.0,
+        "reserve_soc_percent": 10.0,
+        "consumption_wh_per_km": 170.0,
+        "compatible_connectors": [
+          "J1772",
+          "J1772COMBO"
+        ],
+        "max_charging_kw": 100.0,
+        "charging_efficiency": 0.9,
+        "preferred_limit_percent": 90
+      },
+      "distance_m": 300000,
+      "target_soc_percent": 90,
+      "station_kw": 100,
+      "rate_usd_per_kwh": 0.36
+    },
+    "response": {
+      "data_kind": "vehicle_estimate",
+      "trip": {
+        "distance_m": 300000.0,
+        "driving_energy_kwh": 51.00000000000001,
+        "starting_battery_kwh": 40.0,
+        "reserve_kwh": 5.0,
+        "starting_range_km": 205.8823529411765,
+        "preferred_limit_range_km": 235.29411764705884,
+        "no_stop_arrival_soc_percent": null,
+        "reserve_shortfall_kwh": 16.000000000000007,
+        "no_stop_feasible": false
+      },
+      "charging": {
+        "battery_energy_added_kwh": 5.0,
+        "electricity_delivered_kwh": 5.555555555555555,
+        "station_power_kw": 100.0,
+        "effective_power_kw": 100.0,
+        "duration_s": 200.0,
+        "rate_usd_per_kwh": 0.36,
+        "cost_usd": 1.9999999999999998
+      },
+      "starting_usable_range_km": 235.29411764705884
+    }
+  },
+  "boundary": {
+    "request": {
+      "vehicle": {
+        "usable_capacity_kwh": 78.0,
+        "starting_soc_percent": 85,
+        "reserve_soc_percent": 85,
+        "consumption_wh_per_km": 210.0,
+        "compatible_connectors": [
+          "TESLA"
+        ],
+        "max_charging_kw": 180.0,
+        "charging_efficiency": 0.92,
+        "preferred_limit_percent": 85.0
+      },
+      "distance_m": 0,
+      "target_soc_percent": 85,
+      "station_kw": 100,
+      "rate_usd_per_kwh": 0
+    },
+    "response": {
+      "data_kind": "vehicle_estimate",
+      "trip": {
+        "distance_m": 0.0,
+        "driving_energy_kwh": 0.0,
+        "starting_battery_kwh": 66.3,
+        "reserve_kwh": 66.3,
+        "starting_range_km": 0.0,
+        "preferred_limit_range_km": 0.0,
+        "no_stop_arrival_soc_percent": 85.0,
+        "reserve_shortfall_kwh": 0.0,
+        "no_stop_feasible": true
+      },
+      "charging": {
+        "battery_energy_added_kwh": 0.0,
+        "electricity_delivered_kwh": 0.0,
+        "station_power_kw": 100.0,
+        "effective_power_kw": 100.0,
+        "duration_s": 0.0,
+        "rate_usd_per_kwh": 0.0,
+        "cost_usd": 0.0
+      },
+      "starting_usable_range_km": 315.7142857142857
+    }
+  },
+  "transferred": {
+    "request": {
+      "vehicle": {
+        "usable_capacity_kwh": 78.0,
+        "starting_soc_percent": 85,
+        "reserve_soc_percent": 85,
+        "consumption_wh_per_km": 210.0,
+        "compatible_connectors": [
+          "TESLA"
+        ],
+        "max_charging_kw": 180.0,
+        "charging_efficiency": 0.92,
+        "preferred_limit_percent": 85.0
+      },
+      "distance_m": 125000,
+      "target_soc_percent": 85,
+      "station_kw": 100
+    },
+    "response": {
+      "data_kind": "vehicle_estimate",
+      "trip": {
+        "distance_m": 125000.0,
+        "driving_energy_kwh": 26.25,
+        "starting_battery_kwh": 66.3,
+        "reserve_kwh": 66.3,
+        "starting_range_km": 0.0,
+        "preferred_limit_range_km": 0.0,
+        "no_stop_arrival_soc_percent": 51.34615384615384,
+        "reserve_shortfall_kwh": 26.25,
+        "no_stop_feasible": false
+      },
+      "charging": {
+        "battery_energy_added_kwh": 0.0,
+        "electricity_delivered_kwh": 0.0,
+        "station_power_kw": 100.0,
+        "effective_power_kw": 100.0,
+        "duration_s": 0.0,
+        "rate_usd_per_kwh": null,
+        "cost_usd": 0.0
+      },
+      "starting_usable_range_km": 315.7142857142857
+    }
+  }
+}

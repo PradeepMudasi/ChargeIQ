@@ -260,6 +260,24 @@ class BackendContractTests(ApiTestCase):
             self.assertNotIn("do-not-echo", response.text)
             self.assertNotIn("secret_input", response.text)
 
+    def test_vehicle_calculation_accepts_target_soc_without_calling_providers(self):
+        url = DRIVE + "/vehicle-calculations"
+        payload = {"vehicle": "compact", "distance_m": 125000, "target_soc_percent": 90, "station_kw": 100}
+        response = self.client.post(url, json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertAlmostEqual(result["starting_usable_range_km"], 235.294117647)
+        self.assertAlmostEqual(result["trip"]["starting_range_km"], 205.882352941)
+        self.assertEqual(result["trip"]["no_stop_arrival_soc_percent"], 37.5)
+        self.assertEqual(result["charging"]["battery_energy_added_kwh"], 5)
+        self.assertEqual(result["charging"]["duration_s"], 200)
+        self.assertIsNone(result["charging"]["cost_usd"])
+        target_only = self.client.post(url, json={"vehicle": "compact", "target_soc_percent": 60})
+        self.assertEqual(target_only.status_code, 200, target_only.text)
+        self.assertEqual(target_only.json()["charging"]["battery_energy_added_kwh"], 0)
+        for extra in ({"battery_kwh": 5}, {"target_soc_percent": 101}, {"target_soc_percent": True}):
+            self.assertEqual(self.client.post(url, json={**payload, **extra}).status_code, 422)
+
     def test_caller_supplied_station_history_and_no_identifier_echo(self):
         station = {"id": 12, "fuel_type_code": "ELEC", "station_name": "Synthetic Depot",
                    "street_address": "12 Example Road", "city": "Test City", "state": "CA", "country": "US",

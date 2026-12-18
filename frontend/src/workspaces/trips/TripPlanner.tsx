@@ -1,13 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleAlert, Route } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../../api/client';
 import { JourneyResults } from './JourneyResults';
 import { RecordedDiagram, RecordedJourney } from './RecordedTrip';
 import { defaultJourney } from '../locations/cities';
 import { TripConfiguration } from './TripConfiguration';
 import { TripMap } from './TripMap';
-import { defaultVehicles, editVehicle, planError, planJourney, validate,
+import { defaultVehicles, editVehicle, planError, planJourney, transferredVehicle, validate,
   type Draft, type Errors, type Journey, type PlanRequest, type Preset, type Station } from './data';
 import './trip-planner.css';
 
@@ -16,20 +17,22 @@ const noStations: Station[] = [];
 type Result = { journey: Journey; start: string; end: string };
 
 export default function TripPlanner() {
+  const incoming = transferredVehicle(useLocation().state);
+  const initialVehicle = incoming ?? defaultVehicles.compact;
   const { data: presets } = useQuery({
     queryKey: ['drive', 'vehicles'],
     queryFn: async ({ signal }) => (await api.GET('/drive/vehicles', { signal })).data,
     retry: false, staleTime: Infinity, networkMode: 'always',
   });
   const [draft, setDraft] = useState<Draft>(() => ({
-    origin: defaultJourney[0], destination: defaultJourney[1], vehicle: editVehicle(defaultVehicles.compact),
-    plugs: defaultVehicles.compact.compatible_connectors, maxStops: '4', corridor: '2',
+    origin: defaultJourney[0], destination: defaultJourney[1], vehicle: editVehicle(initialVehicle),
+    plugs: initialVehicle.compatible_connectors, maxStops: '4', corridor: '2',
   }));
-  const [profile, setProfile] = useState<Preset | 'custom'>('compact');
+  const [profile, setProfile] = useState<Preset | 'custom'>(incoming ? 'custom' : 'compact');
   const activeVehicle = profile === 'custom' ? undefined : presets?.[profile] ?? defaultVehicles[profile];
   const activeDraft = activeVehicle
     ? { ...draft, vehicle: editVehicle(activeVehicle), plugs: activeVehicle.compatible_connectors } : draft;
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 759px)').matches);
+  const [collapsed, setCollapsed] = useState(() => !incoming && window.matchMedia('(max-width: 759px)').matches);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ReturnType<typeof planError>>();
   const [pending, setPending] = useState(false);

@@ -26,7 +26,7 @@ Start with two to four concurrent analytical reads per frontend instance and sch
 | Method and path | Input schema and main fields | Result |
 | --- | --- | --- |
 | GET `/drive/vehicles` | None | Map from preset name to `Vehicle` |
-| POST `/drive/vehicle-calculations` | `VehicleRequest` with vehicle and distance_m or battery_kwh, optional station_kw and rate_usd_per_kwh | `VehicleCalculation` with trip and/or charging |
+| POST `/drive/vehicle-calculations` | `VehicleRequest` with vehicle and distance_m, battery_kwh or target_soc_percent, optional station_kw and rate_usd_per_kwh | `VehicleCalculation` with trip and/or charging |
 | POST `/drive/station-history` | `RegistryRecord` with positive id, fuel_type_code ELEC, optional registry identity, location and equipment | `HistoryResponse` with registry_kind, station_id and historical match |
 | POST `/drive/stations/nearby` | `NearbyRequest` with location, optional radius_miles, limit, country, filters and vehicle | Drive envelope with `StationResults` |
 | GET `/drive/stations/{station_id}` | Positive numeric AFDC ID | Drive envelope with `StationDetails` |
@@ -35,6 +35,8 @@ Start with two to four concurrent analytical reads per frontend instance and sch
 | POST `/drive/itineraries` | `PlanRequest` with origin, destination and vehicle, optional country and options | Drive envelope with `JourneyResults` including plan, stops and charging_stations |
 
 A location is a place string or `[longitude, latitude]` in degrees. Choose `compact`, `touring` or an inline vehicle. Registry filters are access, status, connector and level. Drive envelopes contain `status`, `data_kind`, `data`, `provider_errors` and `requests` by provider and total. Keep usable route data on `partial`. Check the plan's `feasible`, `infeasible` or `insufficient_data` outcome and its issues even on HTTP 200. Display routing attribution and UTC retrieval times with cache flags. Registry status describes a listing. Historical matches describe archived activity. Neither supplies live port availability.
+
+The calculator estimates range to empty from the starting charge with `starting_usable_range_km`. The trip's `starting_range_km` keeps the configured reserve. To estimate a recharge from the starting percentage, send `target_soc_percent` in place of `battery_kwh`. A target at or below the starting charge adds zero energy. Missing charger power or price produces an unknown duration or cost when charging is needed. The reserve shortfall describes the modeled journey and is independent of the selected recharge target.
 
 The Trip Planner at `/drive/trips` uses the local vehicle presets and submits a single itinerary request when the user chooses **Plan journey**. `plan.endpoints` contains the resolved origin and destination. `plan.reference_route` is the original road route, while each returned itinerary carries the geometry used to validate that itinerary, including its stops. Draw the selected itinerary geometry when available. A reference-only result can display the returned reference road route. The journey duration is driving time plus charging time. The ranking score also includes the detour penalty.
 
@@ -87,6 +89,8 @@ Use up to eight repeated `filter=field=value` parameters on distinct scalar colu
 ```
 
 The archive spans 2011-07-29 through 2020-12-31 in America/Los_Angeles. Hours use 0–23 and weekdays use Monday 1 through Sunday 7. Use UTC epoch seconds and the signed offset to distinguish repeated local hours. Historical occupancy includes connected idle time and records positive occupancy hours. Keep missing observations distinct from measured zero. Forecasts use `sessions` or `energy_kwh`. Holdout actuals are observed values paired with model estimates. The cutoff forecast for 2021-01-01 uses the 2020-12-31 origin.
+
+Station Explorer requests `scope=station`, `season=all` and the selected archive `station_id` from `/intelligence/occupancy/profiles`. It checks the profile snapshot against the station directory and uses valid connected-session counts to weight the published duration averages. Registry details already include historical matching results and, when available, site-level summary and hourly figures. An archive device profile and a matched site profile can describe different sets of sessions. The heatmap distinguishes missing or insufficiently sampled periods from observed zero activity.
 
 ## Comparisons, decisions and engineering evidence
 

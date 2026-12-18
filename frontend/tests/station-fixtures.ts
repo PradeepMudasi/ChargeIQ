@@ -39,8 +39,11 @@ export const registryStation: RegistryStation = {
       average_charging_seconds: 2700, occupancy_sample_days: 60, occupancy_sample_hours: 300,
       occupied_port_seconds: 432000, average_observed_occupied_ports: 0.4, peak_occupied_ports: 2,
     },
-    hourly: [], weekday_arrivals: [], hour_arrivals: [], quieter_periods: [],
-    busier_periods: [], data_kind: 'historical_observations',
+    hourly: [{ weekday: 1, hour: 12, arrivals: 17, arrival_sample_days: 50, average_arrivals_per_observed_day: 0.34,
+      occupancy_sample_days: 50, occupancy_sample_hours: 50, occupied_port_seconds: 180000,
+      average_observed_occupied_ports: 1, peak_occupied_ports: 2, activity_band: 'busier' }],
+    weekday_arrivals: [17, 0, 0, 0, 0, 0, 0], hour_arrivals: [], quieter_periods: [], busier_periods: [[1, 12]],
+    data_kind: 'historical_observations',
     archive_start: '2011-07-29', archive_end: '2020-12-31', timezone: 'America/Los_Angeles',
   },
 };

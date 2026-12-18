@@ -32,6 +32,18 @@ const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173', 'Access-C
 
 test.beforeEach(async ({ page }) => {
   await page.route(`${apiOrigin}/intelligence/stations?**`, (route) => route.fulfill({ json: archivePage, headers: cors }));
+  await page.route(`${apiOrigin}/intelligence/occupancy/profiles?**`, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.getAll('filter')).toContain('season=all');
+    expect(params.getAll('filter')).toContain('scope=station');
+    return route.fulfill({ headers: cors, json: {
+      ...archivePage, dataset: 'activity_profiles', next_offset: null,
+      rows: [{ weekday: 1, hour: 12, arrivals: 20, average_arrivals_per_observed_day: 1,
+        arrival_sample_days: 20, occupancy_sample_days: 20, occupancy_sample_hours: 20,
+        average_observed_occupied_ports: 1.5, sufficient_coverage: true, activity_band: 'busier',
+        valid_connection_count: 20, average_connection_seconds: '1800' }],
+    } });
+  });
   await page.route(streetStyle, (route) => route.fulfill({ headers: cors, json: {
     version: 8,
     center: [0, 0], zoom: 1,
@@ -39,6 +51,22 @@ test.beforeEach(async ({ page }) => {
     layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#191b20' } },
       { id: 'roads', type: 'line', source: 'roads' }],
   } }));
+});
+
+test('charts archived occupancy and arrivals with archive dates and sampled duration', async ({ page }) => {
+  await page.goto(explorer);
+  await page.getByRole('button', { name: /Depot Archive/ }).click();
+  const history = page.getByRole('region', { name: 'Historical station intelligence' });
+  await expect(history.getByRole('img', { name: /Observed occupancy by weekday and hour/ })).toBeVisible();
+  await expect(history.getByText('30 min', { exact: true })).toBeVisible();
+  await expect(history.getByText(/2011-07-29 to 2020-12-31/)).toBeVisible();
+  await expect(history.getByText(/do not indicate current charger availability/)).toBeVisible();
+  await history.getByRole('button', { name: 'Arrivals', exact: true }).click();
+  await expect(history.getByRole('img', { name: /Observed arrivals by weekday and hour/ })).toBeVisible();
+  await history.getByText('Inspect a weekday and hour').click();
+  await expect(history.getByText('1 arrivals per observed day', { exact: true })).toBeVisible();
+  await history.getByRole('combobox', { name: 'Hour', exact: true }).selectOption('1');
+  await expect(history.getByText('Insufficient evidence for this period.')).toBeVisible();
 });
 
 test('selects a qualified offline city and matches the archived state', async ({ page }) => {
@@ -200,10 +228,35 @@ test('submits supported registry filters and separates listing details from arch
   await expect(page.getByRole('heading', { name: 'Civic Center Registry' })).toBeVisible();
   await expect(page.getByText('Weekdays, 8 AM–6 PM')).toBeVisible();
   await expect(page.getByText('Historical observations', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Observed occupancy by weekday and hour/ })).toBeVisible();
   await expect(page.getByText('120', { exact: true })).toBeVisible();
   await expect(page.getByText('Reported connector matches', { exact: true })).toBeVisible();
   await expect(page.getByText('Live availability, pricing, and charging speed are unverified.', { exact: false })).toBeVisible();
   expect([searches, details]).toEqual([1, 1]);
+});
+
+test('leaves unmatched and ambiguous registry listings without an archive profile', async ({ page }) => {
+  await page.route(`${apiOrigin}/drive/stations/nearby`, (route) => route.fulfill({ headers: cors, json: registryEnvelope({
+    total_results: 2, source: registrySource, stations: [registryStation,
+      { ...registryStation, station_id: 901002, name: 'Second Registry' }],
+  }) }));
+  for (const [id, status] of [[901001, 'unmatched'], [901002, 'ambiguous']] as const) {
+    await page.route(`${apiOrigin}/drive/stations/${id}`, (route) => route.fulfill({ headers: cors, json: registryEnvelope({
+      source: registrySource, station: { ...registryStation, station_id: id, historical: {
+        ...registryStation.historical, status, match: { status, confidence: null, site_id: null, reason: 'fixture', candidates: [] },
+      } },
+    }) }));
+  }
+  await page.goto(explorer);
+  await page.getByRole('button', { name: 'External registry' }).click();
+  await page.getByLabel('Place or coordinates').fill('-122.14, 37.44');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /Civic Center Registry/ }).click();
+  await expect(page.getByText('No verified match to the charging archive.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close station details' }).click();
+  await page.getByRole('button', { name: /Second Registry/ }).click();
+  await expect(page.getByText('Multiple historical sites matched. No profile is shown.')).toBeVisible();
+  await expect(page.getByRole('img', { name: /Observed occupancy by weekday and hour/ })).toHaveCount(0);
 });
 
 test('handles empty, error, and provider-disabled registry responses', async ({ page }) => {

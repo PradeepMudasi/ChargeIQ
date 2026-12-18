@@ -94,7 +94,8 @@
 .trip-submit:not(:disabled):hover { background: #ff9268; }
 .trip-submit:disabled { opacity: .65; cursor: wait; }
 .trip-submit:not(:disabled):active, .trip-collapse:active { translate: 0 1px; }
-.trip-secondary-actions button { font-size: .78rem; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
+.trip-secondary-actions { display: flex; align-items: center; gap: 12px; }
+.trip-secondary-actions :is(button, a) { font-size: .78rem; text-decoration: underline; text-underline-offset: 4px; }
 
 .trip-mobile-views { display: none; }
 .trip-stage { grid-area: stage; min-width: 0; min-height: 540px; height: min(73svh, 680px); position: relative; background: #1a1a19; }

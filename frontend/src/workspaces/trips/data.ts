@@ -81,7 +81,27 @@ export function validate(draft: Draft): { errors: Errors; payload?: PlanRequest 
   const locationError = 'Enter a place or valid longitude, latitude (±180°, ±90°).';
   if (!origin) errors.origin = locationError;
   if (!destination) errors.destination = locationError;
+  const vehicle = validateVehicle(draft, errors);
 
+  const maxStops = Number(draft.maxStops);
+  if (!draft.maxStops.trim() || !Number.isInteger(maxStops) || maxStops < 0 || maxStops > 6) {
+    errors.maxStops = 'Enter a whole number from 0 to 6.';
+  }
+  const corridor = Number(draft.corridor);
+  if (!draft.corridor.trim() || !Number.isFinite(corridor) || corridor < 0 || corridor > 100) {
+    errors.corridor = 'Enter a distance from 0 to 100 mi.';
+  }
+  return Object.keys(errors).length || !origin || !destination ? { errors } : {
+    errors,
+    payload: { origin, destination, vehicle, options: {
+      corridor_miles: corridor, max_stops: maxStops,
+      corridor_sections: 3, records_per_section: 30, max_candidates: 20,
+      max_expansions: 2000, max_validations: 4, alternatives: 2, detour_seconds_per_km: 25,
+    } },
+  };
+}
+
+export function validateVehicle(draft: Pick<Draft, 'vehicle' | 'plugs'>, errors: Errors): Vehicle {
   const vehicle = { compatible_connectors: draft.plugs } as Vehicle;
   for (const key of numericVehicleFields) {
     const { min, max } = vehicleFields[key];
@@ -100,23 +120,18 @@ export function validate(draft: Draft): { errors: Errors; payload?: PlanRequest 
     errors.preferred_limit_percent = 'Charge ceiling must be at or above the reserve.';
   }
   if (!draft.plugs.length) errors.plugs = 'Select at least one compatible connector.';
+  else if (draft.plugs.some((plug) => !Object.hasOwn(connectors, plug))) errors.plugs = 'Select supported connectors.';
+  return vehicle;
+}
 
-  const maxStops = Number(draft.maxStops);
-  if (!draft.maxStops.trim() || !Number.isInteger(maxStops) || maxStops < 0 || maxStops > 6) {
-    errors.maxStops = 'Enter a whole number from 0 to 6.';
-  }
-  const corridor = Number(draft.corridor);
-  if (!draft.corridor.trim() || !Number.isFinite(corridor) || corridor < 0 || corridor > 100) {
-    errors.corridor = 'Enter a distance from 0 to 100 mi.';
-  }
-  return Object.keys(errors).length || !origin || !destination ? { errors } : {
-    errors,
-    payload: { origin, destination, vehicle, options: {
-      corridor_miles: corridor, max_stops: maxStops,
-      corridor_sections: 3, records_per_section: 30, max_candidates: 20,
-      max_expansions: 2000, max_validations: 4, alternatives: 2, detour_seconds_per_km: 25,
-    } },
-  };
+export function transferredVehicle(state: unknown): Vehicle | undefined {
+  if (!state || typeof state !== 'object' || !('vehicle' in state)) return;
+  const value = state.vehicle as Partial<Vehicle> | null;
+  if (!value || !Array.isArray(value.compatible_connectors)
+    || !numericVehicleFields.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]))) return;
+  const errors: Errors = {};
+  const config = validateVehicle({ vehicle: editVehicle(value as Vehicle), plugs: value.compatible_connectors }, errors);
+  if (!Object.keys(errors).length) return config;
 }
 
 export async function planJourney(body: PlanRequest, signal: AbortSignal) {
