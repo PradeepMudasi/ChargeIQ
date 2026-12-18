@@ -17,14 +17,15 @@ export const featureGroups = [
   {
     title: 'Intelligence',
     primary: [
-      { path: '/intelligence/demand', title: 'Demand analytics', description: 'Explore historical charging demand and arrival patterns.' },
+      { path: '/intelligence/overview', title: 'Network overview', workspace: true, description: 'Read a historical portrait of charging activity and the infrastructure observed in the archive.' },
+      { path: '/intelligence/demand', title: 'Demand analytics', workspace: true, description: 'Follow charging sessions and delivered energy across the Pacific calendar.' },
       { path: '/intelligence/forecasting', title: 'Forecasting', description: 'Review historical forecasts and held-out model predictions.' },
-      { path: '/intelligence/infrastructure', title: 'Infrastructure planning', description: 'Explore archived evidence and model capacity scenarios.' },
     ],
     additional: [
-      { path: '/intelligence/stations', title: 'Station performance', description: 'Compare archived activity across stations.' },
+      { path: '/intelligence/stations', title: 'Station analytics', workspace: true, description: 'Rank and compare individual charging device records across their observed histories.' },
       { path: '/intelligence/geography', title: 'Site geography', workspace: true, description: 'Explore the geography of archived charging sites.' },
-      { path: '/intelligence/occupancy', title: 'Occupancy and activity', description: 'Review connected-port occupancy and recurring activity patterns.' },
+      { path: '/intelligence/occupancy', title: 'Occupancy analytics', workspace: true, description: 'Inspect historical connected-port activity across the network and individual devices.' },
+      { path: '/intelligence/infrastructure', title: 'Infrastructure planning', description: 'Explore archived evidence and model capacity scenarios.' },
       { path: '/intelligence/network', title: 'Network evolution', description: 'Follow changes in the historical charging network.' },
       { path: '/intelligence/anomalies', title: 'Anomalies', description: 'Explore unusual patterns in the archived observations.' },
       { path: '/intelligence/sustainability', title: 'Sustainability', description: 'Review source-reported environmental estimates and coverage.' },

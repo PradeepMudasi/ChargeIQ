@@ -72,8 +72,8 @@ test('keeps the scene on editorial routes and removes it for map workspaces', as
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip intro' }).click();
   const scene = await page.locator('.scene').elementHandle();
-  await page.getByRole('link', { name: 'Demand analytics' }).click();
-  await expect(page.getByRole('heading', { name: 'Demand analytics' })).toBeVisible();
+  await page.getByRole('link', { name: 'Forecasting' }).click();
+  await expect(page.getByRole('heading', { name: 'Forecasting' })).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
   expect(await scene?.evaluate((element) => element === document.querySelector('.scene'))).toBe(true);
   await page.getByRole('link', { name: 'Home', exact: true }).click();

@@ -5,11 +5,17 @@ import { FeatureShell } from './layouts/CinematicShell';
 import { featureGroups, features, type Feature } from './routes';
 import { SceneEngine } from './scenes/SceneEngine';
 import { useReducedMotion } from './scenes/motion';
+import type { Workspace } from './workspaces/intelligence/components';
 
 const MapWorkspace = lazy(() => import('./workspaces/MapWorkspace'));
 const StationExplorer = lazy(() => import('./workspaces/stations/StationExplorer'));
 const TripPlanner = lazy(() => import('./workspaces/trips/TripPlanner'));
 const VehicleCalculator = lazy(() => import('./workspaces/vehicles/VehicleCalculator'));
+const Intelligence = lazy(() => import('./workspaces/intelligence/Intelligence'));
+const intelligencePaths: Record<string, Workspace> = {
+  '/intelligence/overview': 'overview', '/intelligence/demand': 'demand',
+  '/intelligence/stations': 'stations', '/intelligence/occupancy': 'occupancy',
+};
 const introKey = 'chargeiq.home-intro-seen';
 let seenInMemory = false;
 
@@ -183,7 +189,9 @@ export default function App() {
             ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}>
                 {item.path === '/drive/stations' ? <StationExplorer />
                   : item.path === '/drive/trips' ? <TripPlanner />
-                    : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator /> : <MapWorkspace key={item.path} {...item} />}
+                    : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator />
+                      : intelligencePaths[item.path] ? <Intelligence key={item.path} view={intelligencePaths[item.path]!} {...item} />
+                        : <MapWorkspace key={item.path} {...item} />}
               </Suspense>
             : <FeatureShell key={item.path} {...item} />} />
         ))}

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Crosshair, LocateFixed, Search, SlidersHoriz
 import { LocationInput } from '../locations/LocationInput';
 import { cities, matchesState } from '../locations/cities';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { archiveStation, connectorName, distanceMiles, getArchive, getRegistryDetails, looksLikeCoordinates,
   parseCoordinates, registryConnectors, registryStation, searchRegistry,
@@ -108,12 +109,13 @@ function StationDetails({ station, source, vehicle, contentId, onClose }: {
 }
 
 export default function StationExplorer() {
+  const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<Mode>('archive');
   const [collapsed, setCollapsed] = useState(false);
   const [fields, setFields] = useState<SearchFields>(initialFields);
   const [applied, setApplied] = useState<SearchFields>(initialFields);
   const [request, setRequest] = useState<RegistrySearch | null>(null);
-  const [selection, setSelection] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string | null>(() => searchParams.get('archive'));
   const [validation, setValidation] = useState('');
   const centerRef = useRef<Coordinates>(archiveCenter);
   const archive = useQuery({
