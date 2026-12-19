@@ -107,11 +107,11 @@ function HomeVideo({ posterReady, onSettle, onProgress }: { posterReady: boolean
   return <video ref={video} src={assetUrl(media.path)} muted playsInline preload="auto" data-playback={playback} />;
 }
 
-export function SceneEngine({ id, videoRun, reducedMotion, immersive, onSettle, onProgress }: {
+export function SceneEngine({ id, videoRun, reducedMotion, cinematicOpening, onSettle, onProgress }: {
   id: SceneId;
   videoRun: number | null;
   reducedMotion: boolean;
-  immersive: boolean;
+  cinematicOpening: boolean;
   onSettle: () => void;
   onProgress: (progress: number) => void;
 }) {
@@ -131,7 +131,7 @@ export function SceneEngine({ id, videoRun, reducedMotion, immersive, onSettle, 
     if (!incoming || !status || status === 'loading') return;
     const outgoing = layers.filter((layer) => layer !== id);
     const layersAbove = layers.slice(layers.indexOf(id) + 1).map((layer) => elements.current[layer]).filter(Boolean);
-    if (reducedMotion || immersive || !outgoing.length) {
+    if (reducedMotion || !outgoing.length) {
       gsap.set(incoming, { opacity: 1 });
       if (outgoing.length) setLayers([id]);
       return;
@@ -143,12 +143,12 @@ export function SceneEngine({ id, videoRun, reducedMotion, immersive, onSettle, 
     timeline.to(incoming, { opacity: 1 }, 0);
     if (layersAbove.length) timeline.to(layersAbove, { opacity: 0 }, 0);
     return () => { timeline.kill(); };
-  }, [id, layers, reducedMotion, immersive, status]);
+  }, [id, layers, reducedMotion, status]);
 
   useLayoutEffect(() => {
     const image = elements.current[id]?.querySelector('img');
     if (!image) return;
-    if (reducedMotion || immersive) {
+    if (reducedMotion || cinematicOpening) {
       image.style.removeProperty('transform');
       return;
     }
@@ -158,7 +158,7 @@ export function SceneEngine({ id, videoRun, reducedMotion, immersive, onSettle, 
       scale, xPercent: drift, duration: cinematicTiming.camera, ease: 'power2.out',
     });
     return () => { tween.kill(); };
-  }, [id, reducedMotion, immersive, status]);
+  }, [id, reducedMotion, cinematicOpening, status]);
 
   // A video can supply the Home scene while the still is loading or unavailable.
   const homeVideo = id === 'home' && videoRun !== null && !reducedMotion;
@@ -167,15 +167,16 @@ export function SceneEngine({ id, videoRun, reducedMotion, immersive, onSettle, 
       {layers.map((layer) => {
         const scene = scenes[layer];
         const imageStatus = images[layer];
+        const position = (cinematicOpening && scene.openingPosition) || scene.position;
         return (
           <div key={layer} ref={(node) => { elements.current[layer] = node; }} className="scene-layer"
             data-scene={layer} data-status={imageStatus ?? 'loading'}
             style={{
-              '--scene-position': scene.position.desktop,
-              '--scene-position-mobile': scene.position.mobile,
+              '--scene-position': position.desktop,
+              '--scene-position-mobile': position.mobile,
             } as CSSProperties}>
             <div className="scene-poster">
-              <img {...sceneImage(layer, immersive)} alt="" decoding="async" fetchPriority={layer === id ? 'high' : 'auto'}
+              <img {...sceneImage(layer, cinematicOpening)} alt="" decoding="async" fetchPriority={layer === id ? 'high' : 'auto'}
                 onLoad={({ currentTarget }) => {
                   currentTarget.decode().then(
                     () => { if (currentTarget.isConnected) setImages((current) => ({ ...current, [layer]: 'ready' })); },

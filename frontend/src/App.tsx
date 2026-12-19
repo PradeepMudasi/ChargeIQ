@@ -101,11 +101,12 @@ export default function App() {
   const home = location.pathname === '/';
   const section = sections.find(({ id }) => location.pathname.startsWith(`/${id}/`));
   const scene = home ? 'home' : section?.id;
-  const immersive = location.pathname === '/intelligence/overview';
-  const calculatorComposition = location.pathname === '/drive/vehicle-calculator';
   const compactHeader = location.pathname === '/drive/stations' || location.pathname === '/intelligence/geography';
   const feature = features.find(({ path }) => matchPath(path, location.pathname));
   const workspace = Boolean(feature?.workspace) || location.pathname === '/intelligence/revenue';
+  const cinematicOpening = feature?.workspace && !compactHeader && feature.path !== '/drive/trips'
+    ? feature.path === '/intelligence/infrastructure' ? 'compact' : 'full'
+    : undefined;
   const [intro, setIntro] = useState<Intro>(() => {
     const playing = home && !reduced && !introSeen();
     return { playing, run: playing ? 0 : null };
@@ -169,11 +170,10 @@ export default function App() {
 
   return (
     <div ref={app} className={`app ${home ? 'app-home' : ''} ${workspace ? 'app-workspace' : ''}`}
-      data-section={scene} data-immersive={immersive || undefined}
-      data-calculator-composition={calculatorComposition || undefined} data-compact-header={compactHeader || undefined}>
+      data-section={scene} data-workspace-opening={cinematicOpening} data-compact-header={compactHeader || undefined}>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
-        {scene && <SceneEngine id={scene} videoRun={home ? intro.run : null} reducedMotion={reduced} immersive={immersive || calculatorComposition} onSettle={settle} onProgress={updateNavigation} />}
+        {scene && <SceneEngine id={scene} videoRun={home ? intro.run : null} reducedMotion={reduced} cinematicOpening={Boolean(cinematicOpening)} onSettle={settle} onProgress={updateNavigation} />}
         <div className="site-bar">
           <Link to="/" className="wordmark" aria-label="ChargeIQ home"
             onPointerEnter={home ? undefined : () => prepareScene('home')}
@@ -203,7 +203,7 @@ export default function App() {
         {features.map((item) => (
           <Route key={item.path} path={item.path} element={item.workspace
             ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}>
-                <WorkspaceEntrance key={item.path} scene={section?.id} lastScene={lastWorkspaceScene} reducedMotion={reduced} immersive={immersive || calculatorComposition}>
+                <WorkspaceEntrance key={item.path} scene={section?.id} lastScene={lastWorkspaceScene} reducedMotion={reduced} cinematicOpening={Boolean(cinematicOpening)}>
                   {item.path === '/drive/stations' ? <StationExplorer />
                     : item.path === '/drive/trips' ? <TripPlanner />
                       : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator />

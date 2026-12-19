@@ -302,137 +302,84 @@ main:focus { outline: none; }
   }
 }
 
-.app[data-immersive] {
-  --prototype-paper: #f3eee3;
-  --prototype-charcoal: #22211e;
-  --prototype-width: min(65vw, 64rem);
-  background: #141513;
+/* Shared in-flow opening. The workspace starts within the lower image fade. */
+.app[data-workspace-opening] {
+  --workspace-opening: 54svh;
+  --workspace-overlap: 2.4rem;
+  --workspace-charcoal: #191917;
+  background: var(--workspace-charcoal);
 }
-.app[data-immersive][data-section] .site-header {
+.app[data-workspace-opening=compact] {
+  --workspace-opening: 32svh;
+  --workspace-overlap: 1.65rem;
+}
+.app[data-workspace-opening][data-section] .site-header {
+  background: var(--workspace-charcoal);
+  border: 0;
   z-index: auto;
-  background: transparent;
-  border: 0;
 }
-.app[data-immersive][data-section] .scene[data-surface] {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+.app[data-workspace-opening][data-section] .site-bar {
+  z-index: 2;
 }
-.app[data-immersive] .scene[data-surface=intelligence] .scene-layer:not([data-scene=intelligence]) {
-  visibility: hidden;
+.app[data-workspace-opening][data-section] .scene[data-surface] {
+  inset: auto 0 0;
+  height: var(--workspace-opening);
+  background: var(--workspace-charcoal);
 }
-.app[data-immersive] .scene-layer:not([data-scene=home]) .scene-poster { inset: 0; }
-.app[data-immersive] .scene-layer img { object-position: 68% center; }
-.app[data-immersive][data-section=intelligence] .scene-layer img { object-position: 76% center; }
-.app[data-immersive] .scene-layer:not([data-scene=home])::after {
-  background: linear-gradient(90deg, #141513f5, #1415139c 40%, #14151318 72%),
-    linear-gradient(0deg, #141513b0, transparent 43%, #14151342 88%);
-}
-.app[data-immersive] .workspace-masthead {
-  min-height: clamp(12rem, 20vw, 19rem);
-  padding-block: 2.6rem 2.1rem;
-  justify-content: start;
-  align-content: end;
-}
-.app[data-immersive] .workspace-masthead h1 {
-  max-width: 14ch;
-  font-size: clamp(2.8rem, 6.2vw, 6.25rem);
-}
-.app[data-immersive] .masthead-description { max-width: 42ch; }
-.app[data-immersive] .iq-workspace {
-  background: transparent;
-  padding: 0 var(--page-gutter) 4rem;
-}
-.app[data-immersive] .iq-entry {
-  width: var(--prototype-width);
-  margin: 0;
-  padding: 0;
-}
-.app[data-immersive] .iq-overview-summary { background: var(--prototype-charcoal); padding: clamp(20px, 3vw, 40px); }
-.app[data-immersive] .iq-headline-value { font-size: clamp(3.2rem, 6.1vw, 6.3rem); }
-.app[data-immersive] .iq-overview-evidence { gap: 1px; padding: 1px; background: #876f59; }
-.app[data-immersive] .iq-overview-evidence .iq-span,
-.app[data-immersive] .iq-next { background: var(--prototype-paper); padding: .8rem 1rem; }
-.app[data-immersive] .iq-overview-evidence .iq-details { margin-top: 0; }
-@media (max-width: 1080px) {
-  .app[data-immersive] { --prototype-width: min(78vw, 64rem); }
-}
-@media (max-width: 760px) {
-  .app[data-immersive] { --prototype-width: 100%; }
-  .app[data-immersive][data-section] .scene[data-surface] { position: absolute; inset: 0 0 auto; height: 100%; }
-  .app[data-immersive] .scene-layer img { object-position: 66% 56%; }
-  .app[data-immersive] .scene-layer:not([data-scene=home])::after {
-    background: linear-gradient(90deg, #141513de, #14151346),
-      linear-gradient(0deg, #141513 0%, transparent 52%);
-  }
-  .app[data-immersive] .workspace-masthead {
-    min-height: 10.3rem;
-    padding-block: 1.15rem 1.5rem;
-  }
-  .app[data-immersive] .workspace-masthead h1 { font-size: clamp(2rem, 9vw, 3rem); }
-  .app[data-immersive] .scene-credit { inset-block-end: .2rem; }
-  .app[data-immersive] .iq-workspace { padding-inline: 14px; }
-}
-
-/* The calculator opening sits in the page flow, with the form just inside its lower fade. */
-.app[data-calculator-composition] {
-  --calculator-opening: 54svh;
-  --calculator-overlap: 2.4rem;
-  --calculator-page: #191917;
-  background: var(--calculator-page);
-}
-.app[data-calculator-composition][data-section] .site-header {
-  background: var(--calculator-page);
-  border: 0;
-}
-.app[data-calculator-composition][data-section] .scene[data-surface=drive] {
-  inset: var(--header-height) 0 0;
-  height: var(--calculator-opening);
-  background: var(--calculator-page);
-}
-.app[data-calculator-composition] .scene-layer:not([data-scene=drive]) { visibility: hidden; }
-.app[data-calculator-composition] .scene-layer[data-scene=drive] .scene-poster { inset: 0; }
-.app[data-calculator-composition] .scene-layer[data-scene=drive] img { object-position: center 56%; }
-.app[data-calculator-composition] .scene-layer[data-scene=drive]::after {
+.app[data-workspace-opening] .scene-layer .scene-poster { inset: 0; width: 100%; }
+.app[data-workspace-opening] .scene-layer:not([data-scene=home])::after {
   background: linear-gradient(0deg, #191917 0%, #191917a3 10%, #19191713 31%, transparent 47%),
     linear-gradient(90deg, #151715df 0%, #1517158f 30%, #15171516 54%, transparent 72%);
 }
-.app[data-calculator-composition] .workspace-masthead {
-  min-height: var(--calculator-opening);
-  padding-block: 1.8rem calc(var(--calculator-overlap) + 1.4rem);
+.app[data-workspace-opening] .workspace-masthead {
+  min-height: var(--workspace-opening);
+  padding-block: 1.8rem calc(var(--workspace-overlap) + 1.4rem);
   align-content: center;
 }
-.app[data-calculator-composition] .workspace-masthead h1 {
+.app[data-workspace-opening] .workspace-masthead h1 {
   max-width: 48vw;
   font-size: clamp(2.45rem, 4.4vw, 4.35rem);
 }
-.app[data-calculator-composition] .masthead-description { max-width: 38ch; }
-.app[data-calculator-composition] .calc-workspace {
+.app[data-workspace-opening] .masthead-description { max-width: 38ch; }
+.app[data-workspace-opening] .scene-credit { inset-block-end: calc(var(--workspace-overlap) + .5rem); }
+.app[data-workspace-opening] :is(.calc-workspace, .iq-workspace) {
   position: relative;
   z-index: 1;
-  margin-top: calc(-1 * var(--calculator-overlap));
+  margin-top: calc(-1 * var(--workspace-overlap));
+}
+.app[data-workspace-opening] .iq-workspace {
+  background: linear-gradient(transparent var(--workspace-overlap), var(--iq-ivory) var(--workspace-overlap));
+}
+.app[data-workspace-opening] .iq-entry {
+  background: var(--iq-ivory);
+  padding: clamp(1rem, 2vw, 1.75rem);
+  width: min(1360px, calc(100% - 2 * var(--page-gutter)));
+}
+.app[data-workspace-opening] .calc-workspace {
   padding: 0 var(--page-gutter) 3rem;
   background: transparent;
 }
-.app[data-calculator-composition] .calc-layout {
+.app[data-workspace-opening] .calc-layout {
   grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
   width: 100%;
   gap: clamp(.9rem, 2.5vw, 2.5rem);
 }
-.app[data-calculator-composition] .calc-inputs {
+.app[data-workspace-opening] .calc-inputs {
   padding: clamp(1rem, 2vw, 1.75rem);
   background: #252420;
 }
-.app[data-calculator-composition] .calc-result { border-top: 0; }
+.app[data-workspace-opening] .calc-result { border-top: 0; }
 
 @media (max-width: 760px) {
-  .app[data-calculator-composition] { --calculator-opening: clamp(16rem, 38svh, 21rem); --calculator-overlap: 1.3rem; }
-  .app[data-calculator-composition] .scene-layer[data-scene=drive] img { object-position: 72% center; }
-  .app[data-calculator-composition] .scene-layer[data-scene=drive]::after {
+  .app[data-workspace-opening] { --workspace-opening: clamp(16rem, 38svh, 21rem); --workspace-overlap: 1.3rem; }
+  .app[data-workspace-opening=compact] { --workspace-opening: clamp(11.5rem, 26svh, 15rem); }
+  .app[data-workspace-opening] .scene-layer:not([data-scene=home])::after {
     background: linear-gradient(0deg, #191917, #19191798 27%, #19191707 63%);
   }
-  .app[data-calculator-composition] .workspace-masthead { align-content: end; padding-block: 1rem 2.3rem; }
-  .app[data-calculator-composition] .workspace-masthead h1 { max-width: none; font-size: clamp(1.85rem, 8vw, 2.8rem); }
-  .app[data-calculator-composition] .calc-workspace { padding-inline: 14px; }
-  .app[data-calculator-composition] .calc-layout { grid-template-columns: minmax(0, 1fr); }
+  .app[data-workspace-opening] .workspace-masthead { align-content: end; padding-block: 1rem 2.3rem; }
+  .app[data-workspace-opening]:not([data-section=drive]) .workspace-masthead { padding-bottom: 3rem; }
+  .app[data-workspace-opening] .workspace-masthead h1 { max-width: none; font-size: clamp(1.85rem, 8vw, 2.8rem); }
+  .app[data-workspace-opening] .calc-workspace { padding-inline: 14px; }
+  .app[data-workspace-opening] .iq-entry { width: calc(100% - 28px); padding-inline: .5rem; }
+  .app[data-workspace-opening] .calc-layout { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,8 +1,11 @@
 export type SceneId = 'home' | 'drive' | 'intelligence' | 'engineering';
 
+type ScenePosition = { desktop: string; mobile: string };
+
 type Scene = {
   widths: readonly [number, number];
-  position: { desktop: string; mobile: string };
+  position: ScenePosition;
+  openingPosition?: ScenePosition;
   scale: number;
   drift: number;
   video?: { path: string; stallMs: number };
@@ -28,18 +31,21 @@ export const scenes: Record<SceneId, Scene> = {
   drive: {
     widths: [960, 1671],
     position: { desktop: 'center 58%', mobile: '72% 63%' },
+    openingPosition: { desktop: 'center 56%', mobile: '72% center' },
     scale: 1.045,
     drift: -0.5,
   },
   intelligence: {
     widths: [960, 1920],
     position: { desktop: 'center 67%', mobile: '77% 72%' },
+    openingPosition: { desktop: 'center 64%', mobile: '73% 65%' },
     scale: 1.035,
     drift: -0.35,
   },
   engineering: {
     widths: [960, 1920],
     position: { desktop: 'center 47%', mobile: '78% 52%' },
+    openingPosition: { desktop: 'center 53%', mobile: '77% center' },
     scale: 1.025,
     drift: 0.3,
   },
@@ -55,13 +61,13 @@ export function assetUrl(path: string) {
   return `${import.meta.env.BASE_URL}${path}`;
 }
 
-export function sceneImage(id: SceneId, immersive = false) {
+export function sceneImage(id: SceneId, cinematicOpening = false) {
   const widths = scenes[id].widths;
   const url = (width: number) => assetUrl(`scenes/${id}/scene-${width}.webp`);
   return {
     src: url(widths[1]),
     srcSet: widths.map((width) => `${url(width)} ${width}w`).join(', '),
-    sizes: id === 'home' || immersive ? '100vw' : '(max-width: 700px) 100vw, 69vw',
+    sizes: id === 'home' || cinematicOpening ? '100vw' : '(max-width: 700px) 100vw, 69vw',
   };
 }
 

@@ -325,7 +325,7 @@ test('progressively reveals Home navigation against normalized media time', asyn
   await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible();
 });
 
-test('scrolls the calculator opening with the page and preserves the Overview backdrop', async ({ page }) => {
+test('scrolls full openings with the page and keeps map entrances compact', async ({ page }) => {
   await page.goto('/drive/vehicle-calculator');
   const backdrop = page.locator('.scene');
   await expect(backdrop).toHaveCSS('position', 'absolute');
@@ -338,13 +338,17 @@ test('scrolls the calculator opening with the page and preserves the Overview ba
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
 
   await page.goto('/intelligence/overview');
-  await expect(backdrop).toHaveCSS('position', 'fixed');
-  const overviewBefore = await backdrop.boundingBox();
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
-  expect(await backdrop.boundingBox()).toEqual(overviewBefore);
-  await page.goto('/intelligence/demand');
   await expect(backdrop).toHaveCSS('position', 'absolute');
+  const overviewBefore = (await backdrop.boundingBox())!;
+  expect(overviewBefore.height).toBeCloseTo(before.height, 0);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(async () => (await backdrop.boundingBox())!.y).toBeLessThan(overviewBefore.y);
+  await page.goto('/intelligence/infrastructure');
+  await expect(page.locator('.app')).toHaveAttribute('data-workspace-opening', 'compact');
+  expect((await backdrop.boundingBox())!.height).toBeLessThan(before.height);
+  await page.goto('/drive/trips');
+  await expect(page.locator('.app')).not.toHaveAttribute('data-workspace-opening', /.+/);
+  expect((await backdrop.boundingBox())!.height).toBeLessThan(before.height);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/drive/vehicle-calculator');
