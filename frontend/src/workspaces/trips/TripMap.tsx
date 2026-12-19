@@ -10,7 +10,7 @@ import type { Coordinates, Itinerary, Station } from './data';
 const center: Coordinates = [-122.06, 37.57];
 const sourceId = 'chargeiq-trip-route';
 const routeLayerId = 'chargeiq-trip-road';
-const routeColor = '#ff6b35';
+const routeColor = '#ecad77';
 const emptyRoute: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
 
 function isPoint(value: unknown): value is Coordinates {

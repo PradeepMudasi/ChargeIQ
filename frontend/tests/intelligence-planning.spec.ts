@@ -1,10 +1,11 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const live = process.env.CHARGEIQ_TEST_LIVE_INTELLIGENCE === '1';
 const capture = process.env.CHARGEIQ_CAPTURE_PLANNING === '1';
-const artifacts = path.resolve('verification', 'phase11b2c');
+const artifacts = path.resolve(process.env.CHARGEIQ_TEST_CAPTURE_DIR ?? 'verification', 'phase11b2c');
 const api = '/api/v1/intelligence/infrastructure';
 const routes = [
   ['infrastructure', 'Infrastructure planning'],
@@ -16,7 +17,7 @@ async function offlineMaps(context: BrowserContext) {
   const unexpected: string[] = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return route.continue();
+    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return serveBuiltFrontend(route);
     if (url.hostname !== 'tiles.openfreemap.org') unexpected.push(url.origin + url.pathname);
     return route.abort();
   });
@@ -182,7 +183,7 @@ test.describe('Phase 11B.2C with the validated local snapshot', () => {
     await page.getByRole('button', { name: 'Apply ranking weights' }).click();
     const ranking = await (await rankResponse).json();
     await expect(page.locator('.iq-weight-form')).toContainText('Applied 57.14%');
-    await navigation(page).getByRole('link', { name: 'Simulator', exact: true }).click();
+    await navigation(page).getByRole('link', { name: 'Scenario simulator', exact: true }).click();
     await page.getByLabel('Assumed existing ports').fill('56');
     await page.getByLabel('Edit scenario').selectOption('2');
     await page.getByLabel('Scenario name').fill('Configured growth');
@@ -249,7 +250,10 @@ test.describe('Phase 11B.2C with the validated local snapshot', () => {
       await page.setViewportSize(viewport);
       await page.goto('/intelligence/infrastructure');
       for (const [key, heading] of routes) {
-        if (key !== 'infrastructure') await navigation(page).getByRole('link', { name: key === 'simulator' ? 'Simulator' : 'Reports', exact: true }).click();
+        if (key !== 'infrastructure') {
+          if (viewport.width < 1241) await page.getByRole('button', { name: 'Intelligence', exact: true }).click();
+          await navigation(page).getByRole('link', { name: key === 'simulator' ? 'Scenario simulator' : 'Reports', exact: true }).click();
+        }
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         if (key === 'infrastructure') await candidateMapReady(page);
         if (key === 'simulator') await simulateExample(page);
@@ -276,7 +280,7 @@ test.describe('Phase 11B.2C with the validated local snapshot', () => {
       await directory(page).getByRole('button', { name: '400:1:-3', exact: true }).click();
       await page.getByRole('heading', { name: 'Cell 400:1:-3' }).scrollIntoViewIfNeeded();
       await page.waitForTimeout(900);
-      await navigation(page).getByRole('link', { name: 'Simulator', exact: true }).click();
+      await navigation(page).getByRole('link', { name: 'Scenario simulator', exact: true }).click();
       await page.getByLabel('Assumed existing ports').fill('56');
       await simulateExample(page);
       await page.getByRole('button', { name: 'Ports', exact: true }).click();

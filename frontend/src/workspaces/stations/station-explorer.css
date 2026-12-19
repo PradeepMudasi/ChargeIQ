@@ -15,10 +15,10 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  border: 1px solid #385054;
-  border-radius: 0.65rem;
+  border: 1px solid #5b5349;
+  border-radius: 2px;
   padding: 1rem;
-  background: #121a1f;
+  background: #1b1a17;
   box-shadow: 0 8px 28px #080b0d70;
 }
 
@@ -39,12 +39,13 @@
   flex: none;
   min-width: 2.3rem;
   min-height: 2.3rem;
-  border: 1px solid #42585e;
-  border-radius: 0.35rem;
+  border: 1px solid #6a5f52;
+  border-radius: 1px;
   color: var(--color-electric);
   transition: background-color 180ms ease;
 }
-.station-icon-button:hover { background: #263a3e; }
+.station-icon-button:hover { background: #3b3229; }
+.station-panel-heading button svg { transition: transform 180ms var(--feedback-ease); }
 .station-chevron-up { transform: rotate(180deg); }
 
 .station-mode {
@@ -53,9 +54,9 @@
   gap: 0.25rem;
   margin: 1rem 0;
   padding: 0.25rem;
-  border: 1px solid #30444a;
-  border-radius: 0.4rem;
-  background: #0d1519;
+  border: 1px solid #4c453c;
+  border-radius: 1px;
+  background: #151411;
 }
 .station-mode button {
   min-height: 2.2rem;
@@ -63,23 +64,23 @@
   color: var(--color-muted);
   font-size: 0.73rem;
   font-weight: 750;
-  border-radius: 0.25rem;
+  border-radius: 0;
   transition: background-color 180ms ease, color 180ms ease;
 }
-.station-mode button[aria-pressed="true"] { color: #a4f3e7; background: #233b3e; }
+.station-mode button[aria-pressed="true"] { color: #ffe2c3; background: #443328; }
 .station-form { display: grid; gap: 0.5rem; }
-.station-form label { display: grid; gap: 0.28rem; color: #e3eded; font-size: 0.75rem; font-weight: 700; }
+.station-form label { display: grid; gap: 0.28rem; color: #ebe2d5; font-size: 0.75rem; font-weight: 700; }
 .station-form input, .station-form select {
   width: 100%;
-  min-height: 2.5rem;
-  border: 1px solid #42585e;
-  border-radius: 0.35rem;
+  min-height: var(--control-height);
+  border: 1px solid #6a5f52;
+  border-radius: 1px;
   padding: 0.4rem 0.55rem;
   color: var(--color-chalk);
-  background: #0e161a;
+  background: #161512;
   font-size: 0.82rem;
 }
-.station-form input::placeholder { color: #a0b1b3; }
+.station-form input::placeholder { color: #c4b8aa; }
 .station-location { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
 .station-form-actions { display: grid; grid-template-columns: 0.85fr 1fr; align-items: end; gap: 0.55rem; }
 .station-search-button {
@@ -87,14 +88,14 @@
   justify-content: center;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.5rem;
-  border-radius: 0.35rem;
+  min-height: var(--control-height);
+  border-radius: 1px;
   background: var(--color-electric);
-  color: #102224;
+  color: #20160f;
   font-size: 0.82rem;
   font-weight: 850;
 }
-.station-search-button:hover { background: #a0f1e7; }
+.station-search-button:hover { background: #ffcb99; }
 .station-filters summary {
   display: flex;
   align-items: center;
@@ -111,7 +112,7 @@
 
 .station-note { color: var(--color-muted); font-size: 0.72rem; line-height: 1.55; }
 .station-coverage { margin: 0.25rem 0 0.7rem; }
-.station-results { border-top: 1px solid #30444a; padding-top: 0.65rem; font-size: 0.8rem; color: #e0e9e9; }
+.station-results { border-top: 1px solid #4c453c; padding-top: 0.65rem; font-size: 0.8rem; color: #eee3d5; }
 .station-results p + p { margin-top: 0.4rem; }
 .station-result-list { margin-top: 0.3rem; }
 .station-result-list button {
@@ -122,27 +123,35 @@
   width: 100%;
   min-height: 3.1rem;
   padding: 0.4rem 0.2rem;
-  border-bottom: 1px solid #2b4044;
+  border-bottom: 1px solid #4c453c;
   color: var(--color-electric);
   text-align: left;
   transition: background-color 180ms ease;
 }
-.station-result-list button:hover, .station-result-list button[aria-pressed="true"] { background: #233639; }
+.station-result-list button:hover, .station-result-list button[aria-pressed="true"] { background: #352d24; }
 .station-result-icon { display: grid; place-items: center; }
 .station-result-list strong, .station-result-list small { display: block; overflow-wrap: anywhere; }
 .station-result-list strong { color: var(--color-chalk); font-size: 0.76rem; }
 .station-result-list small { color: var(--color-muted); font-size: 0.67rem; }
 .station-text-button { min-height: 2.25rem; text-decoration: underline; text-underline-offset: 0.2em; color: var(--color-electric); font-size: 0.76rem; font-weight: 750; }
 .station-facts { margin: 0.5rem 0; }
-.station-facts div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.5rem; padding: 0.44rem 0; border-bottom: 1px solid #30444a; font-size: 0.75rem; }
+.station-facts div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.5rem; padding: 0.44rem 0; border-bottom: 1px solid #4c453c; font-size: 0.75rem; }
 .station-facts dt { color: var(--color-muted); }
 .station-facts dd { overflow-wrap: anywhere; }
 .station-details .station-note + .station-note { margin-top: 0.45rem; }
-.station-history { margin-top: 0.9rem; border-top: 1px solid #385054; padding-top: 0.7rem; }
+.station-history { margin-top: 0.9rem; border-top: 1px solid #5b5349; padding-top: 0.7rem; }
 .station-history h3 { margin-bottom: 0.35rem; color: var(--color-electric); font-size: 0.83rem; font-weight: 800; }
 .station-detail-error { font-size: 0.75rem; color: var(--color-muted); }
 
+.station-map-key { position: absolute; left: 23.25rem; bottom: 1.65rem; padding: .45rem .6rem; display: flex; flex-wrap: wrap;
+  gap: .25rem .75rem; color: #f3ecdf; font-size: .68rem; background: #1b1a17; border: 1px solid #5b5349; }
+.station-map-key li { display: flex; align-items: center; gap: .3rem; }
+.station-map-key span { width: .52rem; height: .52rem; background: #c8d8c4; border-radius: 50%; }
+.station-map-key [data-kind=registry] { background: #f2b780; }
+.station-map-key [data-kind=cluster] { background: #30413c; border: 1px solid #bdcfc1; }
+
 @media (max-width: 700px) {
+  .station-map-key { bottom: 1.4rem; right: 3.1rem; left: auto; max-width: calc(100% - 8rem); padding: .25rem .4rem; }
   .station-panel { left: 0.65rem; right: 0.65rem; width: auto; padding: 0.75rem; }
   .station-search { top: 0.65rem; max-height: 46%; }
   .station-details { top: auto; bottom: 6rem; max-height: 46%; }
@@ -151,5 +160,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .station-panel button { transition: none; }
+  .station-panel button, .station-panel-heading button svg { transition: none; }
 }

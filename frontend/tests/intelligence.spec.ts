@@ -1,12 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import { serveBuiltFrontend } from './built-frontend';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const live = process.env.CHARGEIQ_TEST_LIVE_INTELLIGENCE === '1';
 const capture = process.env.CHARGEIQ_CAPTURE_INTELLIGENCE === '1';
-const artifacts = path.resolve('verification', 'phase11b2a');
+const artifacts = path.resolve(process.env.CHARGEIQ_TEST_CAPTURE_DIR ?? 'verification', 'phase11b2a');
 const api = 'http://127.0.0.1:8000/api/v1';
 const headings = ['Network overview', 'Demand analytics', 'Station analytics', 'Occupancy analytics'];
 const views = ['overview', 'demand', 'stations', 'occupancy'];
+
+async function localOnly(context: BrowserContext) {
+  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
+    ? serveBuiltFrontend(route) : route.abort());
+}
 
 async function ready(page: Page, view: string) {
   if (view === 'overview') {
@@ -25,6 +31,7 @@ async function ready(page: Page, view: string) {
 
 test.describe('Intelligence using the local validated snapshot', () => {
   test.skip(!live, 'Set CHARGEIQ_TEST_LIVE_INTELLIGENCE=1 and start FastAPI on port 8000.');
+  test.beforeEach(async ({ context }) => { await localOnly(context); });
 
   test('reconciles the overview and shows dataset coverage', async ({ page, request }) => {
     const readiness = await (await request.get(api + '/ready')).json();
@@ -38,15 +45,16 @@ test.describe('Intelligence using the local validated snapshot', () => {
     expect(hourly.rows.reduce((count: number, row: { sessions: number }) => count + row.sessions, 0)).toBe(evidence.sessions);
     const external: string[] = [];
     await page.route('**/*', route => {
-      if (new URL(route.request().url()).hostname === '127.0.0.1') return route.continue();
+      if (new URL(route.request().url()).hostname === '127.0.0.1') return serveBuiltFrontend(route);
       external.push(route.request().url());
       return route.abort();
     });
     await page.goto('/intelligence/overview');
     await ready(page, 'overview');
-    for (const value of ['2,216,493.714656', '83', '139', '13']) await expect(page.getByText(value, { exact: true })).toBeVisible();
+    for (const value of ['2,216,493.71', '83', '139', '13']) await expect(page.getByText(value, { exact: true })).toBeVisible();
     await expect(page.getByText('Jul 29, 2011 – Dec 31, 2020 · Pacific time')).toBeVisible();
     await page.getByText('Coverage and provenance').click();
+    await expect(page.getByText('2,216,493.714656 kWh', { exact: true })).toBeVisible();
     await expect(page.getByText('3,444 daily groups · 24 hourly groups', { exact: false })).toBeVisible();
     expect(external).toEqual([]);
   });
@@ -167,6 +175,7 @@ test.describe('Intelligence using the local validated snapshot', () => {
       baseURL, viewport: { width: 1280, height: 900 },
       recordVideo: { dir: testInfo.outputPath('video'), size: { width: 1280, height: 900 } },
     });
+    await localOnly(context);
     const page = await context.newPage();
     try {
       await page.goto('/intelligence/overview');
@@ -174,14 +183,14 @@ test.describe('Intelligence using the local validated snapshot', () => {
       const nav = page.getByRole('navigation', { name: 'Intelligence workspaces' });
       await page.getByRole('heading', { name: 'Annual charging activity' }).scrollIntoViewIfNeeded();
       await page.waitForTimeout(1000);
-      await nav.getByRole('link', { name: 'Demand' }).click();
+      await nav.getByRole('link', { name: 'Demand analytics' }).click();
       await ready(page, 'demand');
       await page.waitForTimeout(800);
       await page.getByRole('button', { name: 'Energy (kWh)', exact: true }).first().click();
       await page.getByRole('button', { name: 'Zoom in' }).click();
       await page.getByRole('slider', { name: 'Inspect charging activity' }).press('ArrowLeft');
       await page.waitForTimeout(1100);
-      await nav.getByRole('link', { name: 'Stations' }).click();
+      await nav.getByRole('link', { name: 'Station analytics' }).click();
       await ready(page, 'stations');
       await page.getByRole('checkbox').first().check();
       await page.getByRole('checkbox').nth(1).check();

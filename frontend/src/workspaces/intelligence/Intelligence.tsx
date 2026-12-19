@@ -1,7 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import { Navigation, Status, type Workspace } from './components';
+import { Status, type Workspace } from './components';
 import Demand from './Demand';
 import Occupancy from './Occupancy';
 import Overview from './Overview';
@@ -24,17 +22,12 @@ const views = {
   infrastructure: Infrastructure, simulator: Simulator, reports: Reports,
 };
 
-export default function Intelligence({ view, title, description }: { view: Workspace; title: string; description: string }) {
+export default function Intelligence({ view }: { view: Workspace }) {
   const Content = views[view];
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => { main.current?.focus({ preventScroll: true }); }, []);
-  return <main ref={main} id="main" tabIndex={-1} className={'iq-workspace iq-' + view}>
-    <div className="iq-top">
-      <Link to="/" className="return-link"><ArrowLeft size={15} aria-hidden="true" /> Home</Link>
-      <Navigation />
-    </div>
+  return <main ref={main} id="main" aria-labelledby="workspace-title" tabIndex={-1} className={'iq-workspace iq-' + view}>
     <div className="iq-entry">
-      <header className="iq-heading"><div><p className="iq-kicker">ChargeIQ Intelligence</p><h1>{title}</h1></div><p>{description}</p></header>
       <Suspense fallback={<Status loading />}><Content /></Suspense>
     </div>
   </main>;

@@ -197,7 +197,7 @@ export default function StationExplorer() {
 
   return (
     <main id="main" tabIndex={-1} className="station-explorer">
-      <StationMap stations={stations} selected={selection} searchCenter={searchCenter}
+      <StationMap stations={stations} mode={mode} selected={selection} searchCenter={searchCenter}
         centerRef={centerRef} onSelect={setSelection} />
       <aside className={`station-panel station-search ${selected ? 'station-search-behind-details' : ''}`} aria-labelledby="station-explorer-title">
         <div className="station-panel-heading">

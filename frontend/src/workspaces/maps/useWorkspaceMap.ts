@@ -96,7 +96,7 @@ export function useWorkspaceMap({ center, canvasLabel, configureMap, installOver
               if (layer.type === 'line' && layer['source-layer'] === 'transportation'
                 && /road|highway|bridge|tunnel/i.test(layer.id) && !/rail|ferry|path|pedestrian/i.test(layer.id)) {
                 const color = /casing|outline/i.test(layer.id) ? '#252523'
-                  : /motorway|trunk|primary|major/i.test(layer.id) ? '#99948a' : '#706e68';
+                  : /motorway|trunk|primary|major/i.test(layer.id) ? '#a69e90' : '#79746a';
                 return { ...layer, paint: { ...layer.paint, 'line-color': color } };
               }
               if (layer.type !== 'symbol' || !layer['source-layer']) return layer;

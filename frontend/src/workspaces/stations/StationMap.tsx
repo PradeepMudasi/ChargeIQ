@@ -28,7 +28,8 @@ function addLayers(map: Map) {
   });
   map.addLayer({
     id: clusterLayer, type: 'circle', source: sourceId, filter: ['has', 'point_count'],
-    paint: { 'circle-color': '#183c3d', 'circle-radius': 19, 'circle-stroke-color': '#78e2d5', 'circle-stroke-width': 1.5 },
+    paint: { 'circle-color': '#30413c', 'circle-radius': ['step', ['get', 'point_count'], 19, 10, 21, 40, 24],
+      'circle-stroke-color': '#bdcfc1', 'circle-stroke-width': 1.5 },
   });
   map.addLayer({
     id: 'chargeiq-cluster-count', type: 'symbol', source: sourceId, filter: ['has', 'point_count'],
@@ -40,7 +41,7 @@ function addLayers(map: Map) {
   map.addLayer({
     id: stationLayer, type: 'circle', source: sourceId, filter: ['!', ['has', 'point_count']],
     paint: {
-      'circle-color': ['case', ['get', 'archive'], '#b4d5ca', '#78e2d5'],
+      'circle-color': ['case', ['get', 'archive'], '#c8d8c4', '#f2b780'],
       'circle-radius': 7, 'circle-stroke-color': '#0b1519', 'circle-stroke-width': 2,
     },
   });
@@ -48,12 +49,13 @@ function addLayers(map: Map) {
   map.addLayer({
     id: selectionSource, type: 'circle', source: selectionSource,
     paint: { 'circle-color': 'rgba(0, 0, 0, 0)', 'circle-radius': 12,
-      'circle-stroke-color': '#e6fbf7', 'circle-stroke-width': 2 },
+      'circle-stroke-color': '#fff6e6', 'circle-stroke-width': 2.5 },
   });
 }
 
-export function StationMap({ stations, selected, searchCenter, centerRef, onSelect }: {
+export function StationMap({ stations, mode, selected, searchCenter, centerRef, onSelect }: {
   stations: Station[];
+  mode: Station['mode'];
   selected: string | null;
   searchCenter: Coordinates | null;
   centerRef: { current: Coordinates };
@@ -149,6 +151,10 @@ export function StationMap({ stations, selected, searchCenter, centerRef, onSele
   return (
     <div className="workspace-map">
       <div ref={containerRef} className="workspace-map-canvas" aria-label="Station map" />
+      <ul className="station-map-key" aria-label="Map legend">
+        <li><span data-kind={mode} />{mode === 'archive' ? 'Historical station' : 'Registry listing'}</li>
+        <li><span data-kind="cluster" />Cluster</li>
+      </ul>
       <BasemapControl {...state} onChange={switchBasemap} />
     </div>
   );

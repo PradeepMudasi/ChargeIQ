@@ -1,9 +1,10 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const live = process.env.CHARGEIQ_TEST_LIVE_INTELLIGENCE === '1';
 const capture = process.env.CHARGEIQ_CAPTURE_ADVANCED === '1';
-const artifacts = path.resolve('verification', 'phase11b2b');
+const artifacts = path.resolve(process.env.CHARGEIQ_TEST_CAPTURE_DIR ?? 'verification', 'phase11b2b');
 const api = 'http://127.0.0.1:8000/api/v1';
 const views = [
   ['forecasting', 'Forecasting', 'Inspect forecast date'],
@@ -16,7 +17,7 @@ async function restrictToLocal(context: BrowserContext) {
   const unexpected: string[] = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return route.continue();
+    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return serveBuiltFrontend(route);
     unexpected.push(url.origin + url.pathname);
     return route.abort();
   });
@@ -162,6 +163,7 @@ test.describe('Advanced Intelligence using the validated local archive', () => {
       for (const view of views) {
         await page.goto('/intelligence/' + view[0]);
         await ready(page, view);
+        if (viewport.width < 1241) await page.getByRole('button', { name: 'Intelligence', exact: true }).click();
         const navigation = page.getByRole('navigation', { name: 'Intelligence workspaces' });
         await expect(navigation.getByRole('link')).toHaveCount(11);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
@@ -193,7 +195,7 @@ test.describe('Advanced Intelligence using the validated local archive', () => {
       const residual = page.getByRole('slider', { name: 'Inspect forecast residual' });
       await residual.press('ArrowLeft');
       await page.waitForTimeout(1000);
-      await nav.getByRole('link', { name: 'Evolution', exact: true }).click();
+      await nav.getByRole('link', { name: 'Network evolution', exact: true }).click();
       await ready(page, views[1]);
       await page.getByLabel('Comparison period A').selectOption('2018-01-01');
       await page.getByRole('table', { name: 'Historical period comparison' }).scrollIntoViewIfNeeded();

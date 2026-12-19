@@ -16,7 +16,8 @@ export type ChartProps = {
   onSelectIndex?: (index: number) => void;
 };
 
-const edge = { left: 53, top: 13, bottom: 36, right: 15 };
+const edge = { left: 55, top: 15, bottom: 34, right: 15 };
+const axisFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
 
 export default function Plot({ label, unit, labels, axisLabels, series, kind = 'line', times, gap, zoom, selectedIndex, onSelectIndex }: ChartProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -76,15 +77,14 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
     const scale = step * (highTick - lowTick);
     const bottom = edge.top + plotHeight;
     const y = (value: number) => bottom - (value - lowTick * step) / scale * plotHeight;
-    context.font = '11px Manrope Variable, sans-serif';
+    context.font = '12px Manrope Variable, sans-serif';
     context.textAlign = 'right';
     context.textBaseline = 'middle';
     context.fillStyle = '#544f48';
     context.lineWidth = 1;
-    const axis = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
     for (let tick = lowTick; tick <= highTick; tick++) {
       const level = y(tick * step);
-      context.fillText(axis.format(tick * step), edge.left - 8, level, edge.left - 10);
+      context.fillText(axisFormat.format(tick * step), edge.left - 8, level, edge.left - 10);
       context.beginPath();
       context.strokeStyle = tick === 0 ? '#a69b8c' : '#d6cfc4';
       context.moveTo(edge.left, level);
@@ -173,8 +173,9 @@ export default function Plot({ label, unit, labels, axisLabels, series, kind = '
       <div className="iq-legend" role="group" aria-label={label + ' data series'}>
         {series.map(item => <button key={item.name} type="button" aria-pressed={!hidden.includes(item.name)}
           onClick={() => setHidden(current => current.includes(item.name) ? current.filter(name => name !== item.name) : [...current, item.name])}>
-          <i style={{ background: item.color }} />{item.name}</button>)}
+          <i data-style={item.style ?? kind} style={{ color: item.color }} />{item.name}</button>)}
       </div>
+      <span className="iq-chart-unit">Unit {'\u00b7'} {unit}</span>
       {zoom && <div className="iq-zoom">
         <button type="button" onClick={narrow} disabled={end - first < 3}>Zoom in</button>
         <button type="button" onClick={() => setExtent(null)} disabled={extent === null}>Reset zoom</button>

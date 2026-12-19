@@ -60,7 +60,7 @@ function addLayers(map: MapLibre) {
   map.addSource(cellSource, { type: 'geojson', data: empty });
   map.addSource(siteSource, { type: 'geojson', data: empty });
   map.addLayer({ id: cellFill, type: 'fill', source: cellSource,
-    paint: { 'fill-color': color, 'fill-opacity': 0.47, 'fill-outline-color': '#1c2927' } });
+    paint: { 'fill-color': color, 'fill-opacity': 0.67, 'fill-outline-color': '#252c27' } });
   map.addLayer({ id: cellPin, type: 'circle', source: cellSource,
     filter: ['==', ['geometry-type'], 'Point'],
     paint: { 'circle-radius': 7, 'circle-color': color, 'circle-stroke-width': 1, 'circle-stroke-color': '#1c2927' } });

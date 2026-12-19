@@ -1,16 +1,17 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const live = process.env.CHARGEIQ_TEST_LIVE_INTELLIGENCE === '1';
 const capture = process.env.CHARGEIQ_CAPTURE_ENGINEERING === '1';
-const output = path.resolve('verification', 'phase11b3');
+const output = path.resolve(process.env.CHARGEIQ_TEST_CAPTURE_DIR ?? 'verification', 'phase11b3');
 const views = [['architecture', 'System architecture'], ['benchmarks', 'Benchmarks'], ['data-models', 'Data and models']] as const;
 
 async function localOnly(context: BrowserContext) {
   const external: string[] = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return route.continue();
+    if (url.hostname === '127.0.0.1' && !url.pathname.startsWith('/api/v1/drive/')) return serveBuiltFrontend(route);
     external.push(url.origin + url.pathname);
     return route.abort();
   });
@@ -165,6 +166,21 @@ test.describe('Phase 11B.3 against the validated archive', () => {
     await expect(detail.locator('code').last()).toHaveText(/^[0-9a-f]{64}$/);
     await detail.getByText('Physical schema', { exact: true }).click();
     await expect(page.getByRole('table', { name: 'Dataset physical schema' })).toContainText('DECIMAL(34,12)');
+    expect(outside).toEqual([]);
+  });
+
+  test('keeps the precise energy audit on one line at a narrow viewport', async ({ page, context }) => {
+    const outside = await localOnly(context);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto('/engineering/data-models');
+    const energy = page.locator('data.en-exact-energy');
+    await expect(energy).toHaveText('2,216,493.714656');
+    expect(await energy.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     expect(outside).toEqual([]);
   });
 

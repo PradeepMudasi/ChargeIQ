@@ -26,28 +26,28 @@ export const scenes: Record<SceneId, Scene> = {
   },
   drive: {
     widths: [960, 1671],
-    position: { desktop: 'center 60%', mobile: '72% 67%' },
+    position: { desktop: 'center 58%', mobile: '72% 63%' },
     scale: 1.045,
     drift: -0.5,
   },
   intelligence: {
     widths: [960, 1920],
-    position: { desktop: 'center 67%', mobile: '72% 78%' },
+    position: { desktop: 'center 67%', mobile: '77% 72%' },
     scale: 1.035,
     drift: -0.35,
   },
   engineering: {
     widths: [960, 1920],
-    position: { desktop: 'center 48%', mobile: '70% 57%' },
+    position: { desktop: 'center 47%', mobile: '78% 52%' },
     scale: 1.025,
     drift: 0.3,
   },
 };
 
 export const sections = [
-  { id: 'drive', label: 'Drive', path: '/drive/vehicle-calculator' },
-  { id: 'intelligence', label: 'Intelligence', path: '/intelligence/overview' },
-  { id: 'engineering', label: 'Engineering', path: '/engineering/architecture' },
+  { id: 'drive', label: 'Drive' },
+  { id: 'intelligence', label: 'Intelligence' },
+  { id: 'engineering', label: 'Engineering' },
 ] as const;
 
 export function assetUrl(path: string) {

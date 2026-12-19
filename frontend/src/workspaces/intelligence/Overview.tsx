@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Chart, Coverage, Metric, Panel, Status } from './components';
 import { count, dateLabel, groupDemand, numberLabel, precise, read, sameSnapshot, useArchive, useProvenance } from './data';
 
+const headlineEnergy = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const links = [
   ['demand', 'Demand analytics', 'Follow charging sessions and energy over time.'],
   ['stations', 'Station analytics', 'Compare individual records in the archive.'],
@@ -52,7 +54,7 @@ export default function Overview() {
           <p>{dateLabel(row.first_start_date)} – {dateLabel(row.last_start_date)} · Pacific time</p>
         </div>
         <dl className="iq-metrics">
-          <Metric label="Delivered energy" value={row.total_energy_kwh == null ? '—' : precise.format(Number(row.total_energy_kwh))} note="kWh" />
+          <Metric label="Delivered energy" value={row.total_energy_kwh == null ? '—' : headlineEnergy.format(Number(row.total_energy_kwh))} note="kWh" />
           <Metric label="Mean energy per session" value={numberLabel(row.average_energy_kwh)} note="kWh / session" />
           <Metric label="Historical device records" value={numberLabel(row.distinct_station_ids)} />
           <Metric label="Observed device-port pairs" value={numberLabel(row.distinct_ports)} />
@@ -83,6 +85,7 @@ export default function Overview() {
         </Panel>
         <div className="iq-span">
           <Coverage pages={[...(totals.data ? [totals.data.overview, totals.data.sites] : []), evidence.data.years, evidence.data.directory, evidence.data.profile]}>
+            {row?.total_energy_kwh != null && <p>Exact delivered energy <data value={String(row.total_energy_kwh)}>{precise.format(Number(row.total_energy_kwh))} kWh</data></p>}
             {publication && <p>{numberLabel(publication.datasets.daily_demand?.rows)} daily groups · {numberLabel(publication.datasets.hourly_arrivals?.rows)} hourly groups · {publication.archive?.timezone}</p>}
             {totals.data && provenance.data && !publication && <p>Publication metadata belongs to a different snapshot.</p>}
           </Coverage>

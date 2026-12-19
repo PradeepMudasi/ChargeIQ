@@ -1,9 +1,8 @@
-.app-workspace:has(.trip-workspace) .site-header { background: #101010; border-bottom-color: #363532; }
 .trip-workspace {
-  --carbon: #101010;
+  --carbon: var(--color-graphite);
   --graphite: #202020;
-  --ivory: #f1efe9;
-  --signal: #ff6b35;
+  --ivory: var(--surface-paper);
+  --signal: #ecad77;
   --muted: #a9a6a0;
   --line: #363532;
   --ink: #201f1d;
@@ -33,10 +32,7 @@
   display: flex; justify-content: space-between; align-items: end; gap: 16px;
   padding: 3px 0 20px;
 }
-.trip-config h1 {
-  margin: 4px 0 0; font-size: clamp(2.4rem, 5vw, 4.5rem); line-height: .96;
-  font-weight: 790; letter-spacing: -.065em;
-}
+.trip-config-header h2 { font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 770; letter-spacing: -.045em; }
 .trip-header-actions { display: flex; gap: 16px; align-items: center; justify-content: end; }
 .trip-collapse, .trip-demo-action, .trip-submit {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
@@ -164,7 +160,7 @@
 
 .trip-results {
   grid-area: results; min-width: 0; background: var(--ivory); color: var(--ink);
-  padding: clamp(19px, 2.35vw, 35px); overflow-wrap: anywhere; border-top: 3px solid #b7b1a5;
+  padding: clamp(19px, 2.35vw, 35px); overflow-wrap: anywhere; border-top: 3px solid #bd8359;
 }
 .trip-results:focus { outline: none; }
 .trip-results :focus-visible { outline-color: var(--orange-ink); }
@@ -175,20 +171,20 @@
 .trip-results h3 { font-size: .97rem; font-weight: 790; letter-spacing: -.025em; }
 .trip-result-note, .trip-endpoints { color: var(--paper-muted); font-size: .76rem; margin-top: 9px; }
 .trip-endpoints svg { display: inline; margin: 0 4px; }
-.trip-results .trip-field select { background: transparent; border-color: #aaa59b; color: var(--ink); color-scheme: light; }
+.trip-results .trip-field select { background: transparent; border-color: #968979; color: var(--ink); color-scheme: light; }
 .trip-alternatives { margin-top: 14px; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .trip-summary {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px 11px;
   border-block: 1px solid var(--paper-line); margin-top: 18px; padding: 14px 0;
 }
-.trip-summary dt { color: var(--paper-muted); font-size: .69rem; font-weight: 700; }
+.trip-summary dt { color: var(--paper-muted); font-size: .73rem; font-weight: 720; }
 .trip-summary dd { font-size: .99rem; font-weight: 810; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .trip-summary .trip-total { grid-column: 1 / -1; padding-bottom: 11px; border-bottom: 1px solid var(--paper-line); }
 .trip-summary .trip-total dt { font-size: .67rem; text-transform: uppercase; letter-spacing: .11em; }
 .trip-summary .trip-total dd { font-size: clamp(2.7rem, 4.5vw, 4.4rem); font-weight: 800; line-height: 1.03; letter-spacing: -.063em; }
 .trip-total > span { display: flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 780; margin-top: 3px; }
 .trip-total > span b { color: var(--orange-ink); }
-.trip-battery { padding: 15px 0 13px; border-bottom: 1px solid var(--paper-line); }
+.trip-battery { padding: 16px 0; border-bottom: 1px solid var(--paper-line); }
 .trip-battery-label { display: flex; justify-content: space-between; gap: 7px; align-items: baseline; }
 .trip-battery-label > span { font-size: .76rem; color: var(--paper-muted); white-space: nowrap; }
 .trip-battery-label strong { color: var(--ink); }
@@ -254,9 +250,7 @@
     gap: 12px; padding: 14px 14px 28px; align-content: start;
   }
   .trip-config-header { align-items: flex-start; flex-direction: column; gap: 13px; padding-bottom: 10px; }
-  .trip-config h1 { font-size: clamp(2.45rem, 11vw, 3.75rem); }
   .trip-workspace[data-demo="true"] .trip-config-header { flex-direction: row; align-items: end; }
-  .trip-workspace[data-demo="true"] .trip-config h1 { font-size: clamp(1.95rem, 8.2vw, 2.85rem); }
   .trip-workspace[data-demo="true"] .trip-header-actions { width: auto; flex: none; }
   .trip-header-actions { width: 100%; justify-content: space-between; }
   .trip-header-actions .trip-collapse { min-height: 44px; margin-left: auto; }

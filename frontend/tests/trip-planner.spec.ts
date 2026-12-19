@@ -1,3 +1,4 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -6,10 +7,11 @@ const multi: typeof import('./trip-multi-fixture.json') =
 const fixtures: typeof import('./trip-fixtures.json') =
   JSON.parse(readFileSync(new URL('./trip-fixtures.json', import.meta.url), 'utf8'));
 
-const api = 'http://127.0.0.1:4173/api/v1';
+const origin = process.env.CHARGEIQ_TEST_BASE_URL ?? 'http://127.0.0.1:4173';
+const api = origin + '/api/v1';
 const style = 'https://tiles.openfreemap.org/styles/dark';
 const cors = {
-  'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
+  'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'GET, POST',
   'Access-Control-Allow-Headers': 'content-type',
 };
@@ -21,7 +23,7 @@ const test = base.extend<{ intercepted: string[] }>({
       if (url === `${api}/drive/vehicles`) {
         return route.fulfill({ headers: cors, json: { compact: multi.data.vehicle } });
       }
-      if (new URL(url).origin === baseURL && !new URL(url).pathname.startsWith('/api/v1/')) return route.continue();
+      if (new URL(url).origin === baseURL && !new URL(url).pathname.startsWith('/api/v1/')) return serveBuiltFrontend(route);
       if (url === style) {
         return route.fulfill({ headers: cors, json: {
           version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#1c2631' } }],
@@ -65,7 +67,7 @@ async function routePixels(page: Page) {
     // Exact route paint, distinct from marker faces, the basemaps and controls.
     let count = 0;
     for (let offset = 0; offset < pixels.length; offset += 4) {
-      if (pixels[offset] === 255 && pixels[offset + 1] === 107 && pixels[offset + 2] === 53) count++;
+      if (pixels[offset] === 236 && pixels[offset + 1] === 173 && pixels[offset + 2] === 119) count++;
     }
     return count;
   }, screenshot.toString('base64'));

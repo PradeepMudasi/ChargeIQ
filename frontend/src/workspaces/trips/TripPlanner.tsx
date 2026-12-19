@@ -137,7 +137,7 @@ export default function TripPlanner() {
   const candidates = data?.charging_candidates ?? data?.charging_stations ?? noStations;
   const selectionName = candidates.find((station) => station.station_id === selected)?.name;
 
-  return <main id="main" className="trip-workspace" tabIndex={-1} data-view={mobileView}
+  return <main id="main" aria-labelledby="workspace-title" className="trip-workspace" tabIndex={-1} data-view={mobileView}
     data-demo={demo} data-outcome={Boolean(demo || result || failure)}>
     <TripConfiguration draft={activeDraft} setDraft={setDraft} profile={profile} chooseProfile={chooseProfile}
       markCustom={() => setProfile('custom')} errors={errors} pending={pending}

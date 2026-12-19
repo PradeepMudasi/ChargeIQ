@@ -1,3 +1,4 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -20,7 +21,7 @@ test.beforeEach(async ({ context, baseURL }) => {
         return route.fulfill({ json: reference.response });
       }
       if (url.pathname.startsWith('/api/')) return route.abort();
-      return route.continue();
+      return serveBuiltFrontend(route);
     }
     if (url.href === mapStyle) return route.fulfill({ json: { version: 8, sources: {}, layers: [] } });
     return route.abort();

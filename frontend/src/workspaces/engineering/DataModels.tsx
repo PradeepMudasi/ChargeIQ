@@ -54,7 +54,8 @@ function QualityAudit({ snapshot }: { snapshot?: Schema['SnapshotStatus'] }) {
           <Metric label="Observed device-port pairs" value={numberLabel(overview.distinct_ports)} />
           <Metric label="Historical geographical sites" value={numberLabel(facts?.sites)} />
           <Metric label="Retained delivered energy" value={facts?.total_energy_kwh == null ? '—' :
-            new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(Number(facts.total_energy_kwh))} note="kWh" />
+            <data className="en-exact-energy" value={String(facts.total_energy_kwh)}>
+              {new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(Number(facts.total_energy_kwh))}</data>} note="kWh" />
         </dl>}
       <details className="iq-details">
         <summary>Retained quality issues</summary>

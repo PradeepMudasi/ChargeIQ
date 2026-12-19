@@ -1,30 +1,10 @@
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
 import { dateLabel, metricName, stationKey, stationName, useProvenance, type ArchivePage, type Dates, type DemandMetric, type Station } from './data';
 import type { ChartProps } from './Plot';
 
 const Plot = lazy(() => import('./Plot'));
-export const intelligenceTabs = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'demand', label: 'Demand' },
-  { key: 'stations', label: 'Stations' },
-  { key: 'occupancy', label: 'Occupancy' },
-  { key: 'forecasting', label: 'Forecasting' },
-  { key: 'network', label: 'Evolution' },
-  { key: 'anomalies', label: 'Anomalies' },
-  { key: 'sustainability', label: 'Sustainability' },
-  { key: 'infrastructure', label: 'Infrastructure' },
-  { key: 'simulator', label: 'Simulator' },
-  { key: 'reports', label: 'Reports' },
-] as const;
-export type Workspace = typeof intelligenceTabs[number]['key'];
-
-export function Navigation() {
-  return <nav className="iq-nav" aria-label="Intelligence workspaces">
-    {[intelligenceTabs.slice(0, 4), intelligenceTabs.slice(4, 8), intelligenceTabs.slice(8)].map(group =>
-      <div key={group[0]?.key}>{group.map(tab => <NavLink key={tab.key} to={'/intelligence/' + tab.key} end>{tab.label}</NavLink>)}</div>)}
-  </nav>;
-}
+export type Workspace = 'overview' | 'demand' | 'stations' | 'occupancy' | 'forecasting' | 'network'
+  | 'anomalies' | 'sustainability' | 'infrastructure' | 'simulator' | 'reports';
 
 export function Metric({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return <div className="iq-metric"><dt>{label}</dt><dd key={String(value)}>{value}</dd>{note && <dd className="iq-metric-note">{note}</dd>}</div>;

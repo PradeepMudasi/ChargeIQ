@@ -1,3 +1,4 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test as base } from '@playwright/test';
 import { archivePage, registryEnvelope, registrySource, registryStation } from './station-fixtures';
 
@@ -9,7 +10,7 @@ const test = base.extend<{ externalRequests: string[] }>({
       if (url.origin === baseURL && url.pathname.startsWith('/api/v1/')) {
         return route.fulfill({ status: 500, json: { error: { code: 'unexpected_fixture_request', message: 'Unexpected local API request.' } } });
       }
-      if (url.origin === baseURL) return route.continue();
+      if (url.origin === baseURL) return serveBuiltFrontend(route);
       blocked.push(url.origin);
       return route.abort();
     });
@@ -27,8 +28,9 @@ const tileFailureStyle = {
   sources: { street: { type: 'raster', tiles: ['https://tiles.openfreemap.org/test/{z}/{x}/{y}.png'], tileSize: 256 } },
   layers: [{ id: 'street', type: 'raster', source: 'street' }],
 };
-const apiOrigin = 'http://127.0.0.1:4173/api/v1';
-const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type' };
+const origin = process.env.CHARGEIQ_TEST_BASE_URL ?? 'http://127.0.0.1:4173';
+const apiOrigin = origin + '/api/v1';
+const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type' };
 
 test.beforeEach(async ({ page }) => {
   await page.route(`${apiOrigin}/intelligence/stations?**`, (route) => route.fulfill({ json: archivePage, headers: cors }));

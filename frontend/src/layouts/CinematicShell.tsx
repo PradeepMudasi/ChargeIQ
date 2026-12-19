@@ -1,9 +1,45 @@
 import { gsap } from 'gsap';
-import { ArrowLeft } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import { features } from '../routes';
 import { useReducedMotion } from '../scenes/motion';
 import { cinematicTiming, type SceneId } from '../scenes/registry';
+
+const sectionOrder = {
+  drive: ['stations', 'trips', 'vehicle-calculator'],
+  intelligence: ['overview', 'demand', 'stations', 'occupancy', 'forecasting', 'network', 'anomalies',
+    'sustainability', 'infrastructure', 'simulator', 'reports'],
+  engineering: ['architecture', 'benchmarks', 'data-models'],
+} as const;
+
+const shortTitles: Record<string, string> = { occupancy: 'Occupancy', anomalies: 'Anomalies', sustainability: 'Sustainability' };
+
+export function SectionNavigation({ id, label }: { id: keyof typeof sectionOrder; label: string }) {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const navigation = useId();
+
+  return <div className="workspace-navigation" data-open={open} onKeyDown={event => {
+    if (event.key === 'Escape' && open) {
+      setOpen(false);
+      toggle.current?.focus();
+    }
+  }}>
+    <Link className="workspace-home" to="/" aria-label="Return to Home"><ArrowLeft size={15} aria-hidden="true" />Home</Link>
+    <button ref={toggle} className="workspace-menu" type="button" aria-controls={navigation}
+      aria-expanded={open} onClick={() => setOpen(!open)}>
+      {label}<ChevronDown size={15} aria-hidden="true" />
+    </button>
+    <nav id={navigation} aria-label={label + ' workspaces'} className="section-nav">
+      {sectionOrder[id].map(slug => {
+        const path = `/${id}/${slug}`;
+        const feature = features.find(item => item.path === path)!;
+        return <NavLink end key={path} to={path} onClick={() => setOpen(false)}>{shortTitles[slug] ?? feature.title}</NavLink>;
+      })}
+    </nav>
+  </div>;
+}
 
 export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion }: {
   children: ReactNode;
@@ -16,7 +52,7 @@ export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion }:
     lastScene.current = scene;
     const main = document.getElementById('main');
     if (document.activeElement === document.body) main?.focus({ preventScroll: true });
-    const heading = main?.querySelector('h1');
+    const heading = document.getElementById('workspace-title') ?? main?.querySelector('h1');
     if (!scene || reducedMotion || !enteringSection.current || !heading) return;
     const tween = gsap.from(heading, {
       opacity: 0.82, y: 6, duration: cinematicTiming.reveal, ease: 'power2.out', clearProps: 'opacity,transform',

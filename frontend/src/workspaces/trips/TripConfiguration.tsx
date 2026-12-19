@@ -59,7 +59,7 @@ export function TripConfiguration({ draft, setDraft, profile, chooseProfile, mar
 
   return <section className="trip-config" aria-label="Journey configuration">
     <header className="trip-config-header">
-      <div><p className="trip-label">ChargeIQ / Drive</p><h1>Trip planner</h1></div>
+      <h2>Journey setup</h2>
       <div className="trip-header-actions">
         {!demo && <button type="button" className="trip-demo-action" onClick={onDemo}>Open offline demo <ArrowRight size={15} aria-hidden="true" /></button>}
         <button type="button" className="trip-collapse" aria-controls="trip-config-content"

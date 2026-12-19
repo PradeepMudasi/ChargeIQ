@@ -1,8 +1,8 @@
-import { ArrowUpRight, ChevronDown, Compass, Gauge, Layers3, RotateCcw, SkipForward, Zap } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, RotateCcw, SkipForward, Zap } from 'lucide-react';
 import { gsap } from 'gsap';
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { FeatureShell, WorkspaceEntrance } from './layouts/CinematicShell';
+import { FeatureShell, SectionNavigation, WorkspaceEntrance } from './layouts/CinematicShell';
 import { featureGroups, features, type Feature } from './routes';
 import { SceneEngine } from './scenes/SceneEngine';
 import { useReducedMotion } from './scenes/motion';
@@ -57,17 +57,15 @@ function FeatureLinks({ items }: { items: Feature[] }) {
   );
 }
 
-const groupIcons = [Compass, Gauge, Layers3];
 function HomeNavigation() {
   return (
     <nav className="feature-nav" aria-label="ChargeIQ features">
       {featureGroups.map(({ title, primary, additional }, index) => {
-        const Icon = groupIcons[index]!;
         return (
           <section key={title} aria-labelledby={`group-${title}`}
             onPointerEnter={() => prepareScene(sections[index]!.id)}
             onFocus={() => prepareScene(sections[index]!.id)}>
-            <h2 id={`group-${title}`}><Icon size={17} aria-hidden="true" />{title}</h2>
+            <h2 id={`group-${title}`}>{title}</h2>
             <FeatureLinks items={primary} />
             {additional && (
               <details className="more-features">
@@ -168,23 +166,22 @@ export default function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
         {scene && <SceneEngine id={scene} videoRun={home ? intro.run : null} reducedMotion={reduced} onSettle={settle} />}
-        <Link to="/" className="wordmark" aria-label="ChargeIQ home"
-          onPointerEnter={home ? undefined : () => prepareScene('home')}
-          onFocus={home ? undefined : () => prepareScene('home')}>
-          <span className="wordmark-icon"><Zap size={19} fill="currentColor" aria-hidden="true" /></span>
-          <span>Charge<span>IQ</span></span>
-        </Link>
-        {section && (
-          <nav className="section-nav" aria-label="ChargeIQ sections" data-scene-reveal>
-            {sections.map(({ id, label, path }) => (
-              <Link key={id} to={path} aria-current={id === section.id ? 'true' : undefined}
-                onPointerEnter={id === section.id ? undefined : () => prepareScene(id)}
-                onFocus={id === section.id ? undefined : () => prepareScene(id)}>{label}</Link>
-            ))}
-          </nav>
-        )}
-        {(scene === 'intelligence' || scene === 'engineering') && !compactHeader && (
-          <span className="scene-credit">Illustrative image</span>
+        <div className="site-bar">
+          <Link to="/" className="wordmark" aria-label="ChargeIQ home"
+            onPointerEnter={home ? undefined : () => prepareScene('home')}
+            onFocus={home ? undefined : () => prepareScene('home')}>
+            <span className="wordmark-icon"><Zap size={19} fill="currentColor" aria-hidden="true" /></span>
+            <span>Charge<span>IQ</span></span>
+          </Link>
+          {section && <SectionNavigation key={location.pathname} id={section.id} label={section.label} />}
+        </div>
+        {section && feature && !compactHeader && (
+          <div className="workspace-masthead">
+            <p className="eyebrow">{section.label}</p>
+            <h1 id="workspace-title">{feature.title}</h1>
+            <p className="masthead-description">{feature.description}</p>
+            {scene !== 'drive' && <span className="scene-credit">Illustrative image</span>}
+          </div>
         )}
         {home && !reduced && (
           <button className="scene-control" type="button" onClick={toggleIntro}>
@@ -202,8 +199,8 @@ export default function App() {
                   {item.path === '/drive/stations' ? <StationExplorer />
                     : item.path === '/drive/trips' ? <TripPlanner />
                       : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator />
-                        : intelligencePaths[item.path] ? <Intelligence key={item.path} view={intelligencePaths[item.path]!} {...item} />
-                          : engineeringPaths[item.path] ? <Engineering key={item.path} view={engineeringPaths[item.path]!} {...item} />
+                        : intelligencePaths[item.path] ? <Intelligence key={item.path} view={intelligencePaths[item.path]!} />
+                          : engineeringPaths[item.path] ? <Engineering key={item.path} view={engineeringPaths[item.path]!} />
                             : <MapWorkspace key={item.path} {...item} />}
                 </WorkspaceEntrance>
               </Suspense>

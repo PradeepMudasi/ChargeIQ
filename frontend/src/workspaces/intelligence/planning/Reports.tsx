@@ -11,7 +11,7 @@ const sectionOutline = [
   ['Historical archive', 'Annual network totals, recorded ports, site coverage, and source-estimated sustainability.'],
   ['Forecast performance', 'PDF compares the selected Phase 8 methods with seasonal naïve. CSV contains the complete scorecard.'],
   ['Expansion assessment', 'PDF summarizes leading cells and sensitivity. CSV includes every cell, component, and rank case.'],
-  ['Capacity and trade-offs', 'Selected scenarios, assumptions, modeled service, economics, emissions, and stress results when enabled.'],
+  ['Capacity and trade-offs', 'Selected scenarios, assumptions, modeled service, incremental payback, emissions, and stress results when enabled.'],
   ['Sources and limitations', 'Validated snapshot provenance and interpretation limits.'],
 ];
 

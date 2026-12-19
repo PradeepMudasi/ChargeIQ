@@ -119,11 +119,7 @@ export default function VehicleCalculator() {
   const arrival = values?.trip.no_stop_arrival_soc_percent;
   const paint = arrival == null ? 0 : Math.max(0, Math.min(100, arrival));
   const showArrival = values && arrival != null;
-  return <main id="main" className="calc-workspace" tabIndex={-1}>
-    <header className="calc-heading">
-      <div><p className="calc-label">ChargeIQ / Drive</p><h1>Vehicle calculator</h1></div>
-      <p>Estimate how far a charge can take you and what it would take to recharge.</p>
-    </header>
+  return <main id="main" aria-labelledby="workspace-title" className="calc-workspace" tabIndex={-1}>
     <div className="calc-layout">
       <form className="calc-inputs" onSubmit={submit} noValidate>
         <header><h2>Set your assumptions</h2><button type="button" className="calc-reset" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Reset</button></header>

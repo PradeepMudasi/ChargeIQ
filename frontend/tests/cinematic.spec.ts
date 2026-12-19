@@ -1,12 +1,13 @@
+import { serveBuiltFrontend } from './built-frontend';
 import { expect, test, type Page } from '@playwright/test';
 
 const scene = (id: string) => `.scene-layer[data-scene="${id}"]`;
-const sections = (page: Page) => page.getByRole('navigation', { name: 'ChargeIQ sections' });
+const section = (page: Page, name: string) => page.getByRole('navigation', { name: name + ' workspaces' });
 
 test.beforeEach(async ({ context, baseURL }) => {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? serveBuiltFrontend(route) : route.abort();
   });
 });
 
@@ -125,19 +126,27 @@ test('only loads Home assets at startup and follows rapid section navigation, ba
   await expect(page.locator(scene('home'))).toHaveAttribute('data-status', 'ready');
   expect(media.every(path => path.startsWith('/scenes/home/'))).toBe(true);
   await page.getByRole('link', { name: 'Vehicle calculator' }).click();
-  await expect(sections(page)).toBeVisible();
-  await sections(page).getByRole('link', { name: 'Intelligence' }).click();
-  await sections(page).getByRole('link', { name: 'Engineering' }).click();
-  await sections(page).getByRole('link', { name: 'Drive' }).click();
-  await expect(page).toHaveURL(/vehicle-calculator$/);
+  await expect(section(page, 'Drive')).toBeVisible();
+  const follow = (name: string) => page.getByRole('link', { name, exact: true }).evaluate(link => link.click());
+  await follow('ChargeIQ home');
+  await expect(page).toHaveURL(/\/$/);
+  await follow('Network overview');
+  await expect(page).toHaveURL(/overview$/);
+  await follow('ChargeIQ home');
+  await expect(page).toHaveURL(/\/$/);
+  await follow('System architecture');
+  await expect(page).toHaveURL(/architecture$/);
   await expect(page.locator('.scene-layer')).toHaveCount(1);
-  await expect(page.locator(scene('drive'))).toHaveAttribute('data-status', 'ready');
+  await expect(page.locator(scene('engineering'))).toHaveAttribute('data-status', 'ready');
   await page.goBack();
-  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'engineering');
+  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'home');
+  await page.goBack();
+  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'intelligence');
   await page.goForward();
-  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'drive');
+  await page.goForward();
+  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'engineering');
   await page.reload();
-  await expect(page.locator(scene('drive'))).toHaveAttribute('data-status', 'ready');
+  await expect(page.locator(scene('engineering'))).toHaveAttribute('data-status', 'ready');
   await expect(page.locator('video')).toHaveCount(0);
 });
 
@@ -239,4 +248,35 @@ test('honors a reduced-motion change during playback', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('video')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Station explorer' })).toBeVisible();
+});
+
+test('mobile section navigation discloses only local routes, supports Escape and returns Home', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const [url, name] of [['/drive/vehicle-calculator', 'Drive'], ['/engineering/architecture', 'Engineering']]) {
+    await page.goto(url);
+    const local = section(page, name!);
+    await expect(local).toBeHidden();
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(local.getByRole('link')).toHaveCount(3);
+  }
+  await page.goto('/intelligence/demand');
+  const toggle = page.getByRole('button', { name: 'Intelligence', exact: true });
+  const nav = section(page, 'Intelligence');
+  await expect(nav).toBeHidden();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link')).toHaveCount(11);
+  await expect(nav.getByRole('link', { name: 'Demand analytics' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Forecasting' }).press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(nav).toBeHidden();
+  await toggle.click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await nav.getByRole('link', { name: 'Forecasting' }).click();
+  await expect(page).toHaveURL(/forecasting$/);
+  await expect(nav).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/demand$/);
+  await page.getByRole('link', { name: 'Return to Home' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
