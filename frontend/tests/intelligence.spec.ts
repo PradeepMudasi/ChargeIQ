@@ -144,6 +144,23 @@ test.describe('Intelligence using the local validated snapshot', () => {
     await expect(page.locator('.iq-entry')).toHaveCSS('animation-name', 'none');
   });
 
+  for (const [name, body] of [
+    ['malformed JSON', '{'],
+    ['unexpected archive shape', JSON.stringify({
+      dataset: 'overview', content_id: 'audit-fixture', coverage: {}, rows: [null], next_offset: null,
+    })],
+  ]) {
+    test('recovers from ' + name + ' in an otherwise successful response', async ({ page }) => {
+      await page.route('**/api/v1/intelligence/overview?*', route => route.fulfill({
+        status: 200, contentType: 'application/json', body,
+      }), { times: 1 });
+      await page.goto('/intelligence/overview');
+      await expect(page.getByRole('alert')).toContainText('The archive returned an unexpected response.');
+      await page.getByRole('button', { name: 'Retry' }).click();
+      await ready(page, 'overview');
+    });
+  }
+
   for (const [label, viewport] of [['desktop', { width: 1440, height: 1000 }], ['mobile', { width: 390, height: 844 }]] as const) {
     test('fits all four workspaces on ' + label, async ({ page }) => {
       test.setTimeout(90_000);

@@ -67,6 +67,10 @@ test.describe('Phase 11B.2C with the validated local snapshot', () => {
     for (const text of ['150', '59', '91', '0.6775']) await expect(page.locator('.iq-planning-metrics').getByText(text, { exact: true })).toBeVisible();
     await expect(page.getByText('Applied 25%', { exact: true }).first()).toBeVisible();
     const map = page.locator('.iq-candidate-map');
+    const zoom = map.getByRole('button', { name: 'Zoom in', exact: true });
+    await zoom.focus();
+    await expect(zoom).toHaveCSS('outline-color', 'rgb(240, 181, 129)');
+    await expect(zoom).toHaveCSS('outline-offset', '-3px');
     await expect(map).toHaveAttribute('data-selected-cell', '400:0:-4');
     await directory(page).getByRole('button', { name: '400:1:-3', exact: true }).click();
     await expect(map).toHaveAttribute('data-selected-cell', '400:1:-3');

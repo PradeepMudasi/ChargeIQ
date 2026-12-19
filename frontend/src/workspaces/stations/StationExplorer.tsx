@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Crosshair, LocateFixed, Search, SlidersHorizontal, X, Zap } from 'lucide-react';
 import { LocationInput } from '../locations/LocationInput';
 import { cities, matchesState } from '../locations/cities';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { archiveStation, connectorName, distanceMiles, getArchive, getRegistryDetails, looksLikeCoordinates,
@@ -48,6 +48,8 @@ function Facts({ items }: { items: [string, string | number | null | undefined][
 function StationDetails({ station, source, vehicle, contentId, onClose }: {
   station: Station; source?: Source; vehicle: SearchFields['vehicle']; contentId?: string; onClose: () => void;
 }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { closeButton.current?.focus({ preventScroll: true }); }, []);
   const registry = station.mode === 'registry' ? station.row : undefined;
   const detail = useQuery({
     queryKey: ['station-explorer', 'details', registry?.station_id],
@@ -63,7 +65,7 @@ function StationDetails({ station, source, vehicle, contentId, onClose }: {
     <aside className="station-panel station-details" aria-labelledby="station-details-title">
       <div className="station-panel-heading">
         <span className="eyebrow">{archive ? 'Historical station' : 'External registry'}</span>
-        <button type="button" className="station-icon-button" aria-label="Close station details" onClick={onClose}><X size={18} /></button>
+        <button type="button" ref={closeButton} className="station-icon-button" aria-label="Close station details" onClick={onClose}><X size={18} /></button>
       </div>
       <h2 id="station-details-title">{row?.name ?? station.name}</h2>
       {archive && (
@@ -118,6 +120,9 @@ export default function StationExplorer() {
   const [selection, setSelection] = useState<string | null>(() => searchParams.get('archive'));
   const [validation, setValidation] = useState('');
   const centerRef = useRef<Coordinates>(archiveCenter);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const selectionTrigger = useRef<HTMLButtonElement | null>(null);
+  const restoreFocus = useRef(false);
   const archive = useQuery({
     queryKey: ['station-explorer', 'archive'],
     queryFn: ({ signal }) => getArchive(signal),
@@ -166,6 +171,14 @@ export default function StationExplorer() {
   const total = registry.data?.data.total_results;
   const archiveCoverage = archive.data?.coverage;
 
+  useLayoutEffect(() => {
+    if (selection !== null || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const trigger = selectionTrigger.current;
+    (trigger?.isConnected ? trigger : searchToggle.current)?.focus({ preventScroll: true });
+    selectionTrigger.current = null;
+  }, [selection]);
+
   function switchMode(next: Mode) {
     if (next === mode) return;
     setMode(next);
@@ -206,11 +219,11 @@ export default function StationExplorer() {
   return (
     <main id="main" tabIndex={-1} className="station-explorer">
       <StationMap stations={stations} mode={mode} selected={selection} searchCenter={searchCenter}
-        centerRef={centerRef} onSelect={setSelection} />
+        centerRef={centerRef} onSelect={(key) => { selectionTrigger.current = null; setSelection(key); }} />
       <aside className={`station-panel station-search ${selected ? 'station-search-behind-details' : ''}`} aria-labelledby="station-explorer-title">
         <div className="station-panel-heading">
           <div><p className="eyebrow"><Zap size={13} aria-hidden="true" /> Drive</p><h1 id="station-explorer-title">Station explorer</h1></div>
-          <button type="button" className="station-icon-button" aria-label={collapsed ? 'Expand search panel' : 'Collapse search panel'}
+          <button type="button" ref={searchToggle} className="station-icon-button" aria-label={collapsed ? 'Expand search panel' : 'Collapse search panel'}
             aria-expanded={!collapsed} aria-controls="station-search-content" onClick={() => setCollapsed(!collapsed)}>
             <ChevronDown className={collapsed ? '' : 'station-chevron-up'} size={18} />
           </button>
@@ -287,7 +300,10 @@ export default function StationExplorer() {
               <ul className="station-result-list">
                 {stations.map((station) => (
                   <li key={station.key}>
-                    <button type="button" aria-pressed={selected?.key === station.key} onClick={() => setSelection(station.key)}>
+                    <button type="button" aria-pressed={selected?.key === station.key} onClick={(event) => {
+                      selectionTrigger.current = event.currentTarget;
+                      setSelection(station.key);
+                    }}>
                       <span className="station-result-icon"><LocateFixed size={16} aria-hidden="true" /></span>
                       <span><strong>{station.name}</strong><small>{[station.row.city, station.row.state].filter(Boolean).join(', ') || 'Location details unavailable'}
                         {station.mode === 'archive' && (archiveNameCounts.get(station.name) ?? 0) > 1 ? ` · Device ${station.key.slice(0, 12)}` : ''}
@@ -302,7 +318,7 @@ export default function StationExplorer() {
         </div>
       </aside>
       {selected && <StationDetails key={selected.key} station={selected} source={registry.data?.data.source} contentId={archive.data?.contentId}
-        vehicle={applied.vehicle} onClose={() => setSelection(null)} />}
+        vehicle={applied.vehicle} onClose={() => { restoreFocus.current = true; setSelection(null); }} />}
     </main>
   );
 }

@@ -47,12 +47,24 @@ function rememberIntro() {
   }
 }
 
-function FeatureLinks({ items }: { items: Feature[] }) {
+const hasCompactHeader = (path: string) => path === '/drive/stations' || path === '/intelligence/geography';
+
+function workspaceOpening(feature?: Feature) {
+  if (!feature?.workspace || hasCompactHeader(feature.path) || feature.path === '/drive/trips') return undefined;
+  return feature.path === '/intelligence/infrastructure' ? 'compact' : 'full';
+}
+
+function FeatureLinks({ items, scene }: { items: Feature[]; scene: SceneId }) {
   return (
     <ul className="feature-links">
-      {items.map(({ path, title }) => (
-        <li key={path}><Link to={path}>{title}<ArrowUpRight size={15} aria-hidden="true" /></Link></li>
-      ))}
+      {items.map((item) => {
+        const prepare = () => prepareScene(scene, Boolean(workspaceOpening(item)));
+        return <li key={item.path}>
+          <Link to={item.path} onPointerEnter={prepare} onFocus={prepare}>
+            {item.title}<ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </li>;
+      })}
     </ul>
   );
 }
@@ -61,16 +73,15 @@ function HomeNavigation() {
   return (
     <nav className="feature-nav" aria-label="ChargeIQ features">
       {featureGroups.map(({ title, primary, additional }, index) => {
+        const scene = sections[index]!.id;
         return (
-          <section key={title} aria-labelledby={`group-${title}`}
-            onPointerEnter={() => prepareScene(sections[index]!.id)}
-            onFocus={() => prepareScene(sections[index]!.id)}>
+          <section key={title} aria-labelledby={`group-${title}`}>
             <h2 id={`group-${title}`}>{title}</h2>
-            <FeatureLinks items={primary} />
+            <FeatureLinks items={primary} scene={scene} />
             {additional && (
               <details className="more-features">
                 <summary>More intelligence<ChevronDown size={15} aria-hidden="true" /></summary>
-                <FeatureLinks items={additional} />
+                <FeatureLinks items={additional} scene={scene} />
               </details>
             )}
           </section>
@@ -101,12 +112,10 @@ export default function App() {
   const home = location.pathname === '/';
   const section = sections.find(({ id }) => location.pathname.startsWith(`/${id}/`));
   const scene = home ? 'home' : section?.id;
-  const compactHeader = location.pathname === '/drive/stations' || location.pathname === '/intelligence/geography';
+  const compactHeader = hasCompactHeader(location.pathname);
   const feature = features.find(({ path }) => matchPath(path, location.pathname));
   const workspace = Boolean(feature?.workspace) || location.pathname === '/intelligence/revenue';
-  const cinematicOpening = feature?.workspace && !compactHeader && feature.path !== '/drive/trips'
-    ? feature.path === '/intelligence/infrastructure' ? 'compact' : 'full'
-    : undefined;
+  const cinematicOpening = workspaceOpening(feature);
   const [intro, setIntro] = useState<Intro>(() => {
     const playing = home && !reduced && !introSeen();
     return { playing, run: playing ? 0 : null };

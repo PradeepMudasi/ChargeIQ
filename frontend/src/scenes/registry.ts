@@ -71,16 +71,17 @@ export function sceneImage(id: SceneId, cinematicOpening = false) {
   };
 }
 
-const prepared = new Set<SceneId>();
+const prepared = new Set<string>();
 
-export function prepareScene(id: SceneId) {
-  if (prepared.has(id)) return;
-  prepared.add(id);
+export function prepareScene(id: SceneId, cinematicOpening = false) {
+  const { src, srcSet, sizes } = sceneImage(id, cinematicOpening);
+  const key = src + ' ' + sizes;
+  if (prepared.has(key)) return;
+  prepared.add(key);
   const image = new Image();
-  const { src, srcSet, sizes } = sceneImage(id);
+  image.onerror = () => { prepared.delete(key); };
   image.fetchPriority = 'low';
   image.sizes = sizes;
   image.srcset = srcSet;
   image.src = src;
-  image.onerror = () => { prepared.delete(id); };
 }

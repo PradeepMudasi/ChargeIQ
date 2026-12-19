@@ -46,6 +46,7 @@ main:focus { outline: none; }
 .scene video { opacity: 0; }
 .scene video, .scene img { object-fit: cover; object-position: var(--scene-position); }
 .scene-layer:not([data-status="ready"]) .scene-poster { visibility: hidden; }
+.scene-layer[data-scene="home"]:has(> video:is([data-playback="starting"], [data-playback="playing"])) > .scene-poster { visibility: hidden; }
 .scene-layer[data-scene="home"]::after {
   background:
     linear-gradient(0deg, #0a0e11 0%, #0a0e11eb 11%, #0a0e1160 33%, transparent 57%),

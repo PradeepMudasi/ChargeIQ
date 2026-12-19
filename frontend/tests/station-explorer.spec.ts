@@ -295,10 +295,15 @@ test('keeps the map usable on mobile with the archive and homepage navigation', 
   await expect(page.getByRole('heading', { name: 'Station explorer' })).toBeVisible();
   await expect(page.getByText('Street basemap', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.getByRole('button', { name: /Library Archive/ }).click();
+  const result = page.getByRole('button', { name: /Library Archive/ });
+  await result.focus();
+  await result.press('Enter');
   await expect(page.getByRole('heading', { name: 'Library Archive' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Close station details' }).click();
+  const close = page.getByRole('button', { name: 'Close station details' });
+  await expect(close).toBeFocused();
+  await close.press('Enter');
+  await expect(result).toBeFocused();
   await page.getByRole('link', { name: 'ChargeIQ home' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('link', { name: 'Station explorer' })).toBeVisible();

@@ -11,9 +11,13 @@ type Params = Dates & { filter?: string[]; sort?: string; descending?: boolean }
 type Page<T> = ArchivePage & { rows: T[]; next_offset: number | null };
 type Request<T> = (query: Params & { limit: number; offset: number }, signal: AbortSignal) => Promise<{ data?: Page<T> }>;
 
+const invalidArchive = () => new ApiError(0, {
+  code: 'invalid_response', message: 'The archive returned an unexpected response.',
+});
+
 export function required<T>(data: T | undefined): T {
   if (data !== undefined) return data;
-  throw new ApiError(0, { code: 'invalid_response', message: 'The archive returned an unexpected response.' });
+  throw invalidArchive();
 }
 
 export function sameSnapshot(first: { content_id: string }, other: { content_id: string }) {
@@ -23,13 +27,25 @@ export function sameSnapshot(first: { content_id: string }, other: { content_id:
 }
 
 async function pages<T>(request: Request<T>, query: Params, signal: AbortSignal, limit = 500, firstOnly = false) {
-  const first = required((await request({ ...query, limit, offset: 0 }, signal)).data);
+  const readPage = async (offset: number) => {
+    const reply = await request({ ...query, limit, offset }, signal).catch((error: unknown) => {
+      if (error instanceof SyntaxError) throw invalidArchive();
+      throw error;
+    });
+    const page = required(reply.data);
+    if (!page || typeof page.dataset !== 'string' || typeof page.content_id !== 'string'
+      || !page.coverage || typeof page.coverage !== 'object' || Array.isArray(page.coverage)
+      || !Array.isArray(page.rows) || page.rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))
+      || (page.next_offset !== null && !Number.isSafeInteger(page.next_offset))) throw invalidArchive();
+    return page;
+  };
+  const first = await readPage(0);
   const rows = [...first.rows];
   let previous = 0;
   let offset = first.next_offset;
   while (!firstOnly && offset !== null) {
-    if (offset <= previous) throw new Error('The archive returned an invalid page offset.');
-    const next = required((await request({ ...query, limit, offset }, signal)).data);
+    if (offset <= previous) throw invalidArchive();
+    const next = await readPage(offset);
     sameSnapshot(first, next);
     rows.push(...next.rows);
     previous = offset;

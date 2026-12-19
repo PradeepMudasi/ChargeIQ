@@ -69,6 +69,9 @@ test('uses a homepage link by keyboard before video can start and returns to the
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Skip intro' })).toBeVisible();
+  await expect(page.locator(scene('home'))).toHaveAttribute('data-status', 'ready');
+  await expect(page.locator('video')).toHaveAttribute('data-playback', 'starting');
+  await expect(page.locator('.scene-poster')).toHaveCSS('visibility', 'hidden');
   const link = page.getByRole('link', { name: 'Data and models' });
   await link.focus();
   await expect(link).toBeFocused();
@@ -148,6 +151,23 @@ test('only loads Home assets at startup and follows rapid section navigation, ba
   await page.reload();
   await expect(page.locator(scene('engineering'))).toHaveAttribute('data-status', 'ready');
   await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('prefetches the same responsive scene used by the full workspace opening', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const sources = new Set<string>();
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/scenes/intelligence/') && path.endsWith('.webp')) sources.add(path);
+  });
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Network overview', exact: true });
+  await link.hover();
+  await expect.poll(() => [...sources]).toEqual(['/scenes/intelligence/scene-1920.webp']);
+  await link.click();
+  await expect(page.locator(scene('intelligence'))).toHaveAttribute('data-status', 'ready');
+  expect([...sources]).toEqual(['/scenes/intelligence/scene-1920.webp']);
 });
 
 test('settles when playback is interrupted by a pause', async ({ page }) => {

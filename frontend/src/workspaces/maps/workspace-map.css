@@ -1,6 +1,7 @@
 .workspace-map, .workspace-map > .workspace-map-canvas { position: absolute; inset: 0; }
 .workspace-map .maplibregl-ctrl-group { background: #151e23; box-shadow: 0 0 0 1px #465c62; }
 .workspace-map .maplibregl-ctrl-group button + button { border-top-color: #465c62; }
+.workspace-map .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--color-electric); outline-offset: -3px; }
 .workspace-map .maplibregl-ctrl-icon { filter: invert(1); }
 .workspace-map .maplibregl-ctrl.maplibregl-ctrl-attrib { color: #e0e9e9; background: #121c21ed; font-size: 11px; }
 .workspace-map .maplibregl-ctrl .maplibregl-ctrl-attrib-inner a { color: inherit; }
