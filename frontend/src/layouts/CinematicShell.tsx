@@ -1,8 +1,31 @@
 import { gsap } from 'gsap';
 import { ArrowLeft } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from '../scenes/motion';
+import { cinematicTiming, type SceneId } from '../scenes/registry';
+
+export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion }: {
+  children: ReactNode;
+  scene: SceneId | undefined;
+  lastScene: RefObject<SceneId | undefined>;
+  reducedMotion: boolean;
+}) {
+  const enteringSection = useRef(lastScene.current !== scene);
+  useLayoutEffect(() => {
+    lastScene.current = scene;
+    const main = document.getElementById('main');
+    if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+    const heading = main?.querySelector('h1');
+    if (!scene || reducedMotion || !enteringSection.current || !heading) return;
+    const tween = gsap.from(heading, {
+      opacity: 0.82, y: 6, duration: cinematicTiming.reveal, ease: 'power2.out', clearProps: 'opacity,transform',
+    });
+    return () => { tween.revert(); };
+  }, [lastScene, reducedMotion, scene]);
+
+  return children;
+}
 
 export function Reveal({ children, className, immediate }: {
   children: ReactNode;

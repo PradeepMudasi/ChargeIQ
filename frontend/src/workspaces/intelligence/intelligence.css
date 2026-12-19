@@ -33,7 +33,7 @@
 .iq-heading > p { max-width: 31ch; padding-bottom: 3px; color: var(--iq-muted); font-size: .97rem; line-height: 1.6; }
 .iq-kicker { font-size: .68rem; letter-spacing: .15em; text-transform: uppercase; font-weight: 820; }
 .iq-heading .iq-kicker { color: #8b3a22; }
-.iq-entry, .iq-result, .iq-metric dd, .iq-plot-reveal { animation: iq-enter 320ms cubic-bezier(.22, 1, .36, 1) both; }
+.iq-result, .iq-metric dd, .iq-plot-reveal { animation: iq-enter 320ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes iq-enter { from { opacity: .3; translate: 0 6px; } }
 .iq-overview-summary {
   display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: clamp(20px, 4vw, 55px);

@@ -1,77 +1,64 @@
 import { gsap } from 'gsap';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { assetUrl, scenes, type Scene, type SceneId } from './registry';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { assetUrl, cinematicTiming, sceneImage, scenes, type SceneId } from './registry';
 
-type Playback = 'static' | 'playing' | 'finished';
-type Poster = 'loading' | 'ready' | 'missing';
-const playbackTimeoutMs = 8000;
+type ImageStatus = 'loading' | 'ready' | 'missing';
+type Playback = 'starting' | 'playing' | 'ended' | 'failed';
 
-export function SceneEngine({ id, startVideo, reducedMotion, onSettle, onProgress }: {
-  id: SceneId;
-  startVideo: boolean;
-  reducedMotion: boolean;
-  onSettle: () => void;
-  onProgress?: (progress: number) => void;
-}) {
-  const scene: Scene = scenes[id];
+function HomeVideo({ posterReady, onSettle }: { posterReady: boolean; onSettle: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
-  const [poster, setPoster] = useState<Poster>('loading');
-  const [playback, setPlayback] = useState<Playback>('static');
-  const wantsVideo = startVideo && !reducedMotion && Boolean(scene.video);
-  const finish = useCallback((keepFrame: boolean) => {
-    setPlayback(keepFrame ? 'finished' : 'static');
-    onSettle();
-  }, [onSettle]);
+  const [playback, setPlayback] = useState<Playback>('starting');
+  const [retired, setRetired] = useState(false);
+  const media = scenes.home.video!;
 
   useEffect(() => {
-    const element = video.current;
-    if (!wantsVideo || !element) {
-      setPlayback('static');
-      if (startVideo && !reducedMotion) onSettle();
-      return;
-    }
-
+    const element = video.current!;
     let active = true;
     let lastTime = 0;
     let watchdog: ReturnType<typeof setTimeout>;
-    let frame = 0;
-    const settle = (keepFrame: boolean) => {
+    let frame: number | undefined;
+
+    const finish = (result: 'ended' | 'failed') => {
       if (!active) return;
       active = false;
       clearTimeout(watchdog);
-      cancelAnimationFrame(frame);
-      if (!keepFrame) element.pause();
-      finish(keepFrame);
+      if (frame !== undefined) element.cancelVideoFrameCallback(frame);
+      if (result === 'failed') element.pause();
+      setPlayback(result);
+      onSettle();
     };
-    const fail = () => settle(false);
-    const ended = () => settle(true);
-    const stall = () => {
-      if (!active) return;
+    const fail = () => finish('failed');
+    const end = () => finish('ended');
+    const pause = () => {
+      if (element.ended) end();
+      else if (element.paused) fail();
+    };
+    const watch = () => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(fail, playbackTimeoutMs);
+      watchdog = setTimeout(fail, media.stallMs);
     };
     const progress = () => {
-      if (element.currentTime > lastTime) clearTimeout(watchdog);
-      lastTime = element.currentTime;
-    };
-    const reportProgress = () => {
-      const { currentTime, duration } = element;
-      if (Number.isFinite(duration) && duration > 0) {
-        onProgress?.(Math.min(1, currentTime / duration));
+      if (active && element.currentTime > lastTime) {
+        lastTime = element.currentTime;
+        watch();
       }
-      frame = requestAnimationFrame(reportProgress);
+    };
+    const firstFrame = () => {
+      if (active) setPlayback('playing');
+    };
+    const playing = () => {
+      if (frame !== undefined) return;
+      if (element.requestVideoFrameCallback) frame = element.requestVideoFrameCallback(firstFrame);
+      else firstFrame();
     };
 
-    setPlayback('playing');
     element.muted = true;
+    element.addEventListener('playing', playing);
     element.addEventListener('timeupdate', progress);
-    element.addEventListener('waiting', stall);
-    element.addEventListener('stalled', stall);
+    element.addEventListener('ended', end);
     element.addEventListener('error', fail);
-    element.addEventListener('ended', ended);
-    stall();
-    if (onProgress) frame = requestAnimationFrame(reportProgress);
+    element.addEventListener('pause', pause);
+    watch();
     try {
       element.play()?.catch(fail);
     } catch {
@@ -81,41 +68,111 @@ export function SceneEngine({ id, startVideo, reducedMotion, onSettle, onProgres
     return () => {
       active = false;
       clearTimeout(watchdog);
-      cancelAnimationFrame(frame);
+      if (frame !== undefined) element.cancelVideoFrameCallback(frame);
+      element.removeEventListener('playing', playing);
       element.removeEventListener('timeupdate', progress);
-      element.removeEventListener('waiting', stall);
-      element.removeEventListener('stalled', stall);
+      element.removeEventListener('ended', end);
       element.removeEventListener('error', fail);
-      element.removeEventListener('ended', ended);
+      element.removeEventListener('pause', pause);
       element.pause();
     };
-  }, [finish, onProgress, onSettle, reducedMotion, startVideo, wantsVideo]);
-
-  const showingVideo = wantsVideo && (playback === 'playing' || playback === 'finished');
-  const showPoster = poster === 'ready' && (!showingVideo || playback === 'finished');
+  }, [media, onSettle]);
 
   useLayoutEffect(() => {
-    if (!layer.current || reducedMotion || !showPoster || !showingVideo) return;
-    const tween = gsap.fromTo(layer.current, { opacity: 0 }, {
-      opacity: 1, duration: scene.fadeSeconds, ease: 'power1.inOut', clearProps: 'opacity',
+    if (retired || playback === 'starting') return;
+    const visible = playback === 'playing' || (playback === 'ended' && !posterReady);
+    const tween = gsap.to(video.current, {
+      opacity: visible ? 1 : 0,
+      duration: visible ? cinematicTiming.videoIn : cinematicTiming.videoOut,
+      ease: 'power1.inOut',
+      onComplete: () => { if (!visible) setRetired(true); },
     });
-    return () => { tween.revert(); };
-  }, [reducedMotion, scene.fadeSeconds, showPoster, showingVideo]);
+    return () => { tween.kill(); };
+  }, [playback, posterReady, retired]);
 
+  if (retired) return null;
+  return <video ref={video} src={assetUrl(media.path)} muted playsInline preload="auto" data-playback={playback} />;
+}
+
+export function SceneEngine({ id, videoRun, reducedMotion, onSettle }: {
+  id: SceneId;
+  videoRun: number | null;
+  reducedMotion: boolean;
+  onSettle: () => void;
+}) {
+  const [layers, setLayers] = useState<SceneId[]>([id]);
+  const [images, setImages] = useState<Partial<Record<SceneId, ImageStatus>>>({});
+  const elements = useRef<Partial<Record<SceneId, HTMLDivElement | null>>>({});
+  const status = images[id];
+
+  useLayoutEffect(() => {
+    if (layers.includes(id)) return;
+    setImages((current) => ({ ...current, [id]: 'loading' }));
+    setLayers((current) => [...current, id]);
+  }, [id, layers]);
+
+  useLayoutEffect(() => {
+    const incoming = elements.current[id];
+    if (!incoming || !status || status === 'loading') return;
+    const outgoing = layers.filter((layer) => layer !== id);
+    const layersAbove = layers.slice(layers.indexOf(id) + 1).map((layer) => elements.current[layer]).filter(Boolean);
+    if (reducedMotion || !outgoing.length) {
+      gsap.set(incoming, { opacity: 1 });
+      if (outgoing.length) setLayers([id]);
+      return;
+    }
+    const timeline = gsap.timeline({
+      defaults: { duration: cinematicTiming.scene, ease: 'power1.inOut' },
+      onComplete: () => { if (outgoing.length) setLayers([id]); },
+    });
+    timeline.to(incoming, { opacity: 1 }, 0);
+    if (layersAbove.length) timeline.to(layersAbove, { opacity: 0 }, 0);
+    return () => { timeline.kill(); };
+  }, [id, layers, reducedMotion, status]);
+
+  useLayoutEffect(() => {
+    const image = elements.current[id]?.querySelector('img');
+    if (!image) return;
+    if (reducedMotion) {
+      image.style.removeProperty('transform');
+      return;
+    }
+    if (id === 'home' || status !== 'ready') return;
+    const { scale, drift } = scenes[id];
+    const tween = gsap.fromTo(image, { scale: 1, xPercent: 0 }, {
+      scale, xPercent: drift, duration: cinematicTiming.camera, ease: 'power2.out',
+    });
+    return () => { tween.kill(); };
+  }, [id, reducedMotion, status]);
+
+  // A video can supply the Home scene while the still is loading or unavailable.
+  const homeVideo = id === 'home' && videoRun !== null && !reducedMotion;
   return (
-    <div className="scene" aria-hidden="true" style={{
-      '--scene-position': scene.position.desktop,
-      '--scene-position-mobile': scene.position.mobile,
-    } as CSSProperties}>
-      {wantsVideo && (
-        <video ref={video} src={assetUrl(scene.video!)} muted playsInline preload={scene.preload}
-          data-playback={playback} className={showingVideo ? '' : 'scene-hidden'} />
-      )}
-      <div ref={layer} className={`scene-poster ${showPoster ? '' : 'scene-hidden'}`}>
-        <img src={assetUrl(scene.image)} alt="" decoding="async" onLoad={(event) => {
-          event.currentTarget.decode().then(() => setPoster('ready'), () => setPoster('missing'));
-        }} onError={() => setPoster('missing')} />
-      </div>
+    <div className="scene" data-surface={id} aria-hidden="true">
+      {layers.map((layer) => {
+        const scene = scenes[layer];
+        const imageStatus = images[layer];
+        return (
+          <div key={layer} ref={(node) => { elements.current[layer] = node; }} className="scene-layer"
+            data-scene={layer} data-status={imageStatus ?? 'loading'}
+            style={{
+              '--scene-position': scene.position.desktop,
+              '--scene-position-mobile': scene.position.mobile,
+            } as CSSProperties}>
+            <div className="scene-poster">
+              <img {...sceneImage(layer)} alt="" decoding="async" fetchPriority={layer === id ? 'high' : 'auto'}
+                onLoad={({ currentTarget }) => {
+                  currentTarget.decode().then(
+                    () => { if (currentTarget.isConnected) setImages((current) => ({ ...current, [layer]: 'ready' })); },
+                    () => { if (currentTarget.isConnected) setImages((current) => ({ ...current, [layer]: 'missing' })); },
+                  );
+                }}
+                onError={() => setImages((current) => ({ ...current, [layer]: 'missing' }))} />
+            </div>
+            {layer === 'home' && homeVideo && <HomeVideo key={videoRun} posterReady={imageStatus === 'ready'} onSettle={onSettle} />}
+          </div>
+        );
+      })}
     </div>
   );
 }

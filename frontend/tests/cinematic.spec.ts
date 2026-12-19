@@ -1,57 +1,84 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test.beforeEach(async ({ context }) => {
+const scene = (id: string) => `.scene-layer[data-scene="${id}"]`;
+const sections = (page: Page) => page.getByRole('navigation', { name: 'ChargeIQ sections' });
+
+test.beforeEach(async ({ context, baseURL }) => {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    return url.origin === 'http://127.0.0.1:4173' ? route.continue() : route.abort();
+    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
   });
 });
 
-test('plays the actual intro through its final frame without resetting navigation', async ({ page }) => {
+test('plays the supplied intro with immediately usable navigation and a matching final frame', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('ended', (event) => {
+      const video = event.target;
+      if (!(video instanceof HTMLVideoElement)) return;
+      const image = document.querySelector<HTMLImageElement>('.scene-poster img');
+      if (!image) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 270;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const poster = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let difference = 0;
+      for (let i = 0; i < frame.length; i += 4) {
+        difference += Math.abs(frame[i]! - poster[i]!) + Math.abs(frame[i + 1]! - poster[i + 1]!)
+          + Math.abs(frame[i + 2]! - poster[i + 2]!);
+      }
+      document.body.dataset.frameError = String(difference / (canvas.width * canvas.height * 3));
+    }, true);
+  });
+
   await page.goto('/');
   const video = page.locator('video');
+  const navigation = page.getByRole('navigation', { name: 'ChargeIQ features' });
   await expect(page.getByRole('button', { name: 'Skip intro' })).toBeVisible();
-  expect(await page.getByRole('link', { name: 'ChargeIQ home' }).isVisible()).toBe(true);
-  expect(await page.getByRole('heading', { level: 1 }).isVisible()).toBe(true);
-  expect(await page.getByText('Plan electric journeys.', { exact: false }).isVisible()).toBe(true);
-  await expect(page.getByRole('link', { name: 'Station explorer' })).toHaveCount(0);
-  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
-  expect(await video.evaluate((element) => element.muted && element.playsInline)).toBe(true);
-  const navigation = page.getByRole('navigation', { name: 'ChargeIQ features' });
-  await expect(navigation.locator('section[inert]')).toHaveCount(0, { timeout: 30_000 });
-  const earlyLink = await navigation.getByRole('link', { name: 'Station explorer' }).elementHandle();
-  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible({ timeout: 30_000 });
-  expect(await video.evaluate((element) => element.ended)).toBe(true);
-  expect(await earlyLink?.evaluate((link) => link.isConnected && !link.closest('[inert]'))).toBe(true);
-  await expect(page.locator('.scene-poster')).toHaveCSS('opacity', '1');
-  expect(await page.locator('.scene img').evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
-});
-
-test('staggers navigation and allows a route change at 70% playback', async ({ page }) => {
-  await page.goto('/');
-  const video = page.locator('video');
-  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
-  await video.evaluate((element) => {
-    element.pause();
-    element.currentTime = element.duration * 0.62;
-  });
-
-  const navigation = page.getByRole('navigation', { name: 'ChargeIQ features' });
-  const interactiveGroups = navigation.locator('section:not([inert])');
-  await expect(interactiveGroups.getByRole('heading')).toHaveText(['Drive']);
-
-  await video.evaluate((element) => {
-    // Allow for the browser rounding media time to microseconds.
-    element.currentTime = element.duration * 0.70 + 0.000001;
-  });
-  await expect(interactiveGroups.getByRole('heading')).toHaveText(['Drive', 'Intelligence', 'Engineering']);
+  await expect(page.getByRole('link', { name: 'ChargeIQ home' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(navigation.getByRole('link')).toHaveCount(9);
-  await expect(navigation.getByText('More intelligence', { exact: true })).toBeInViewport({ ratio: 1 });
+  const link = navigation.getByRole('link', { name: 'Station explorer' });
+  await expect(link).toBeVisible();
+  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
+  const media = await video.evaluate((element) => ({
+    duration: element.duration, muted: element.muted, inline: element.playsInline,
+  }));
+  expect(media).toMatchObject({ muted: true, inline: true });
+  expect(media.duration).toBeGreaterThan(6);
+  expect(media.duration).toBeLessThan(8);
+  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible({ timeout: 15_000 });
+  await expect(video).toHaveCount(0);
+  await expect(page.locator(scene('home'))).toHaveAttribute('data-status', 'ready');
+  const error = await page.locator('body').getAttribute('data-frame-error');
+  expect(error).not.toBeNull();
+  expect(Number(error)).toBeLessThan(3);
+  await expect(link).toBeVisible();
+});
+
+test('uses a homepage link by keyboard before video can start and returns to the completed scene', async ({ page }) => {
+  let release!: () => void;
+  const pendingVideo = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/scenes/home/construction.mp4', async route => {
+    await pendingVideo;
+    await route.abort().catch(() => {});
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Skip intro' })).toBeVisible();
-  expect(await video.evaluate((element) => element.ended)).toBe(false);
-  await navigation.getByRole('link', { name: 'Data and models' }).click();
+  const link = page.getByRole('link', { name: 'Data and models' });
+  await link.focus();
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS('outline-style', 'solid');
+  await link.press('Enter');
   await expect(page).toHaveURL(/\/engineering\/data-models$/);
+  release();
   await expect(page.getByRole('heading', { name: 'Data and models' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(0);
 });
 
 test('skips, replays from the beginning, and remembers the intro on reload', async ({ page }) => {
@@ -68,21 +95,60 @@ test('skips, replays from the beginning, and remembers the intro on reload', asy
   await expect(page.locator('video')).toHaveCount(0);
 });
 
-test('removes the scene in Engineering and map workspaces and restores home navigation', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Skip intro' }).click();
-  await page.getByRole('link', { name: 'Data and models' }).click();
+test('keeps the same scene across related workspaces and a compact frame around the station map', async ({ page }) => {
+  await page.goto('/engineering/data-models');
   await expect(page.getByRole('heading', { name: 'Data and models' })).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
-  await expect(page.locator('.scene')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByText('More intelligence').click();
-  await page.getByRole('link', { name: 'Site geography' }).click();
-  await expect(page.getByText('Map workspace in development')).toBeVisible();
-  await expect(page.locator('.scene')).toHaveCount(0);
+  const engineering = page.locator(scene('engineering'));
+  await expect(engineering).toHaveAttribute('data-status', 'ready');
+  await engineering.evaluate(element => { element.setAttribute('data-observed', 'yes'); });
+  await page.getByRole('link', { name: 'Benchmarks', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Benchmarks', exact: true })).toBeVisible();
+  await expect(engineering).toHaveAttribute('data-observed', 'yes');
+
+  await page.getByRole('link', { name: 'ChargeIQ home' }).click();
+  await page.getByRole('link', { name: 'Station explorer' }).click();
+  await expect(page.getByRole('heading', { name: 'Station explorer' })).toBeVisible();
+  await expect(page.locator('main')).toBeFocused();
+  await expect(page.locator('.app')).toHaveAttribute('data-compact-header', 'true');
+  expect(await page.locator('main').evaluate(element => Math.round(element.getBoundingClientRect().bottom))).toBe(900);
+  await expect(page.locator(scene('drive'))).toHaveAttribute('data-status', 'ready');
+});
+
+test('only loads Home assets at startup and follows rapid section navigation, back, forward and refresh', async ({ page }) => {
+  const media: string[] = [];
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith('/scenes/')) media.push(pathname);
+  });
+  await page.goto('/');
+  await expect(page.locator(scene('home'))).toHaveAttribute('data-status', 'ready');
+  expect(media.every(path => path.startsWith('/scenes/home/'))).toBe(true);
+  await page.getByRole('link', { name: 'Vehicle calculator' }).click();
+  await expect(sections(page)).toBeVisible();
+  await sections(page).getByRole('link', { name: 'Intelligence' }).click();
+  await sections(page).getByRole('link', { name: 'Engineering' }).click();
+  await sections(page).getByRole('link', { name: 'Drive' }).click();
+  await expect(page).toHaveURL(/vehicle-calculator$/);
+  await expect(page.locator('.scene-layer')).toHaveCount(1);
+  await expect(page.locator(scene('drive'))).toHaveAttribute('data-status', 'ready');
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible();
+  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'engineering');
+  await page.goForward();
+  await expect(page.locator('.scene')).toHaveAttribute('data-surface', 'drive');
+  await page.reload();
+  await expect(page.locator(scene('drive'))).toHaveAttribute('data-status', 'ready');
   await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('settles when playback is interrupted by a pause', async ({ page }) => {
+  await page.goto('/');
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('data-playback', 'playing');
+  await video.evaluate(element => element.pause());
+  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible();
+  await expect(video).toHaveCount(0);
+  await expect(page.locator('.scene-poster')).toBeVisible();
 });
 
 test('falls back to the image when autoplay is rejected', async ({ page }) => {
@@ -105,10 +171,10 @@ test('keeps navigation usable when both media assets are missing', async ({ page
 });
 
 test('holds the final video frame if the still image is missing', async ({ page }) => {
-  await page.route('**/scenes/home/final.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.route('**/scenes/home/scene-*.webp', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('video')).toBeVisible();
+  await expect(page.locator('video')).toHaveCSS('opacity', '1');
   await expect(page.locator('video')).toHaveJSProperty('ended', true);
 });
 
@@ -157,9 +223,14 @@ test('reduced motion never requests video and the mobile links fit and work', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
   await expect(page.getByRole('button', { name: 'Replay scene' })).toHaveCount(0);
+  expect(await page.locator('.scene-poster img').evaluate((image: HTMLImageElement) => image.currentSrc)).toContain('scene-1280.webp');
   await page.getByText('More intelligence').click();
   await page.getByRole('link', { name: 'Network evolution' }).click();
   await expect(page.getByRole('heading', { name: 'Network evolution' })).toBeVisible();
+  await expect(page.locator('.scene-layer')).toHaveCount(1);
+  await expect(page.locator(scene('intelligence'))).toHaveAttribute('data-status', 'ready');
+  await expect(page.locator('.scene-poster img')).toHaveCSS('transform', 'none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('honors a reduced-motion change during playback', async ({ page }) => {

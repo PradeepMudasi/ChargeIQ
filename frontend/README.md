@@ -53,12 +53,12 @@ The verification screenshot uses the local archive with station providers disabl
 
 ## Replace a scene
 
-1. Put the new video and still image under `public/scenes/`. The homepage uses `public/scenes/home/construction.mp4` and `public/scenes/home/final.jpg`.
-2. Update paths and desktop/mobile positioning in [the scene registry](src/scenes/registry.ts), or keep the same filenames. The same crop applies to both media layers. For a visually continuous handoff, export the still from the clip's completed frame and keep the same aspect ratio and color treatment.
-3. Adjust `fadeSeconds` for the handoff and `preload` for the selected clip as needed. The engine loads the active still alongside its clip, holds the video's last frame while the still decodes, and starts the fade from the browser's `ended` event. The fade duration controls only the visual transition.
+1. Put the source images and delivery WebPs under `public/scenes/<section>/`. Home uses `home/construction.mp4` with `home/scene-1280.webp` and `home/scene-1920.webp`, both derived from the clip’s last decoded frame. Keep the supplied `home/final.png` as the original artwork.
+2. Update WebP widths, desktop and mobile crops, and camera movement in [the scene registry](src/scenes/registry.ts). Home applies the same crop to its video and still. Keep the aspect ratio and color treatment aligned when replacing the video.
+3. Adjust handoff timing in `cinematicTiming`. The engine loads the selected WebP alongside the Home clip and holds the last video frame until the still decodes. The browser’s `ended` event starts the handoff.
 4. Use **Replay scene** to check both desktop and mobile crops. To recheck first-visit autoplay, open a fresh private window or remove the `chargeiq.home-intro-seen` entry from session storage.
 
-The intro plays once per tab session after it completes, is skipped, or falls back. With reduced motion, the homepage presents the still without requesting the clip. Playback failure reveals navigation over the still, or over a graphite fallback if both assets are unavailable. A missing still leaves the completed video frame visible while that playback remains mounted.
+The intro plays on the first Home visit per tab. Navigation is usable throughout playback. With reduced motion, Home presents the still without requesting the clip. A playback failure shows the still or the graphite fallback. A missing still leaves the completed video frame visible while playback remains mounted.
 
 ## Frontend structure
 
