@@ -133,6 +133,14 @@ export default function StationExplorer() {
 
   const archiveConnectors = useMemo(() => [...new Set(archive.data?.rows.flatMap((row) => row.connector_types ?? []))].sort(), [archive.data]);
   const archiveLevels = useMemo(() => [...new Set(archive.data?.rows.flatMap((row) => row.charging_technologies ?? []))].sort(), [archive.data]);
+  const archiveNameCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of archive.data?.rows ?? []) {
+      const name = row.station_name ?? 'Archived station';
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  }, [archive.data]);
   const searchCenter = useMemo(() => parseCoordinates(applied.location), [applied.location]);
   const stations = useMemo(() => {
     if (mode === 'registry') return (registry.data?.data.stations ?? [])
@@ -282,6 +290,7 @@ export default function StationExplorer() {
                     <button type="button" aria-pressed={selected?.key === station.key} onClick={() => setSelection(station.key)}>
                       <span className="station-result-icon"><LocateFixed size={16} aria-hidden="true" /></span>
                       <span><strong>{station.name}</strong><small>{[station.row.city, station.row.state].filter(Boolean).join(', ') || 'Location details unavailable'}
+                        {station.mode === 'archive' && (archiveNameCounts.get(station.name) ?? 0) > 1 ? ` · Device ${station.key.slice(0, 12)}` : ''}
                         {station.mode === 'registry' && station.row.distance_miles !== null ? ` · ${station.row.distance_miles.toFixed(1)} mi` : ''}</small></span>
                       <ChevronRight size={15} aria-hidden="true" />
                     </button>
