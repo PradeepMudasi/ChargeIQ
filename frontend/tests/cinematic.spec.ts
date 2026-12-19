@@ -280,3 +280,75 @@ test('mobile section navigation discloses only local routes, supports Escape and
   await page.getByRole('link', { name: 'Return to Home' }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('progressively reveals Home navigation against normalized media time', async ({ page }) => {
+  await page.goto('/');
+  const nav = page.locator('.home-navigation');
+  const groups = nav.locator('.feature-nav > section');
+  await expect(nav).toHaveAttribute('data-reveal', 'playback');
+  const first = groups.first().getByRole('link').first();
+  await expect(first).toHaveCSS('opacity', '0');
+  await first.focus();
+  await expect(first).toBeFocused();
+  await expect(groups.first().locator('li').first()).toHaveCSS('outline-style', 'solid');
+
+  const samples = await nav.evaluate(async (element) => {
+    return Promise.all([0.14, 0.29, 0.45, 0.70].map(target => new Promise<number[][]>((resolve, reject) => {
+      const deadline = performance.now() + 10000;
+      const sample = () => {
+        const progress = Number(element.style.getPropertyValue('--home-progress'));
+        if (progress >= target) {
+          resolve([...element.querySelectorAll('.feature-nav > section')].map(group =>
+            [...group.querySelectorAll('h2, a, summary')].map(item => Number(getComputedStyle(item).opacity))));
+        } else if (performance.now() > deadline) {
+          reject(new Error('Playback did not reach ' + target));
+        } else requestAnimationFrame(sample);
+      };
+      sample();
+    })));
+  });
+  const [[earlyDrive, earlyIntelligence, earlyEngineering], [midDrive, midIntelligence, midEngineering],
+    [lateDrive, lateIntelligence, lateEngineering], complete] = samples;
+  expect(earlyDrive![0]).toBeGreaterThan(0);
+  expect(earlyDrive![0]).toBeLessThan(1);
+  expect(earlyDrive!.slice(1).every(value => value === 0)).toBe(true);
+  expect([earlyIntelligence!, earlyEngineering!].flat().every(value => value === 0)).toBe(true);
+  expect(midDrive![1]).toBeGreaterThan(midDrive![3]!);
+  expect(midIntelligence![0]).toBeGreaterThan(0);
+  expect(midIntelligence![1]).toBe(0);
+  expect(midEngineering!.every(value => value === 0)).toBe(true);
+  expect(lateDrive!.every(value => value === 1)).toBe(true);
+  expect(lateIntelligence![1]).toBeGreaterThan(lateIntelligence![3]!);
+  expect(lateEngineering![0]).toBeGreaterThan(0);
+  expect(lateEngineering![1]).toBe(0);
+  expect(complete!.flat().every(value => value === 1)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Replay scene' })).toBeVisible();
+});
+
+test('scrolls the calculator opening with the page and preserves the Overview backdrop', async ({ page }) => {
+  await page.goto('/drive/vehicle-calculator');
+  const backdrop = page.locator('.scene');
+  await expect(backdrop).toHaveCSS('position', 'absolute');
+  await expect(page.locator('main')).toBeVisible();
+  const before = (await backdrop.boundingBox())!;
+  expect(before.height / 900).toBeGreaterThanOrEqual(0.5);
+  expect(before.height / 900).toBeLessThanOrEqual(0.65);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(async () => (await backdrop.boundingBox())!.y).toBeLessThan(before.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+
+  await page.goto('/intelligence/overview');
+  await expect(backdrop).toHaveCSS('position', 'fixed');
+  const overviewBefore = await backdrop.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect(await backdrop.boundingBox()).toEqual(overviewBefore);
+  await page.goto('/intelligence/demand');
+  await expect(backdrop).toHaveCSS('position', 'absolute');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/drive/vehicle-calculator');
+  await expect(backdrop).toHaveCSS('position', 'absolute');
+  await expect(page.locator('.calc-result')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

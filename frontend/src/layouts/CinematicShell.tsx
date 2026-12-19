@@ -41,11 +41,12 @@ export function SectionNavigation({ id, label }: { id: keyof typeof sectionOrder
   </div>;
 }
 
-export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion }: {
+export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion, immersive }: {
   children: ReactNode;
   scene: SceneId | undefined;
   lastScene: RefObject<SceneId | undefined>;
   reducedMotion: boolean;
+  immersive: boolean;
 }) {
   const enteringSection = useRef(lastScene.current !== scene);
   useLayoutEffect(() => {
@@ -53,12 +54,20 @@ export function WorkspaceEntrance({ children, scene, lastScene, reducedMotion }:
     const main = document.getElementById('main');
     if (document.activeElement === document.body) main?.focus({ preventScroll: true });
     const heading = document.getElementById('workspace-title') ?? main?.querySelector('h1');
-    if (!scene || reducedMotion || !enteringSection.current || !heading) return;
+    if (reducedMotion) return;
+    if (immersive && main) {
+      const entrance = gsap.from(main, {
+        opacity: 0.78, y: 10, duration: cinematicTiming.workspaceReveal, ease: 'power2.out',
+        clearProps: 'opacity,transform',
+      });
+      return () => { entrance.revert(); };
+    }
+    if (!scene || !enteringSection.current || !heading) return;
     const tween = gsap.from(heading, {
       opacity: 0.82, y: 6, duration: cinematicTiming.reveal, ease: 'power2.out', clearProps: 'opacity,transform',
     });
     return () => { tween.revert(); };
-  }, [lastScene, reducedMotion, scene]);
+  }, [lastScene, reducedMotion, scene, immersive]);
 
   return children;
 }

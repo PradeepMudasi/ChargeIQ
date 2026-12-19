@@ -12,6 +12,7 @@ export const cinematicTiming = {
   scene: 0.62,
   camera: 1.75,
   reveal: 0.4,
+  workspaceReveal: 0.6,
   videoIn: 0.24,
   videoOut: 0.32,
 } as const;
@@ -54,13 +55,13 @@ export function assetUrl(path: string) {
   return `${import.meta.env.BASE_URL}${path}`;
 }
 
-export function sceneImage(id: SceneId) {
+export function sceneImage(id: SceneId, immersive = false) {
   const widths = scenes[id].widths;
   const url = (width: number) => assetUrl(`scenes/${id}/scene-${width}.webp`);
   return {
     src: url(widths[1]),
     srcSet: widths.map((width) => `${url(width)} ${width}w`).join(', '),
-    sizes: id === 'home' ? '100vw' : '(max-width: 700px) 100vw, 69vw',
+    sizes: id === 'home' || immersive ? '100vw' : '(max-width: 700px) 100vw, 69vw',
   };
 }
 

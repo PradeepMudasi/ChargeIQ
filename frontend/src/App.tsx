@@ -80,15 +80,15 @@ function HomeNavigation() {
   );
 }
 
-function Home() {
+function Home({ reveal }: { reveal: 'playback' | 'static' }) {
   return (
     <main id="main" tabIndex={-1} className="home">
-      <div className="home-copy" data-scene-reveal>
+      <div className="home-copy">
         <p className="eyebrow"><span /> EV mobility &amp; energy intelligence</p>
         <h1>Electric<br /><em>by design.</em></h1>
         <p className="home-description">Plan electric journeys. Understand charging demand. Design the next generation of infrastructure.</p>
       </div>
-      <div className="home-navigation" data-scene-reveal><HomeNavigation /></div>
+      <div className="home-navigation" data-reveal={reveal}><HomeNavigation /></div>
     </main>
   );
 }
@@ -101,6 +101,8 @@ export default function App() {
   const home = location.pathname === '/';
   const section = sections.find(({ id }) => location.pathname.startsWith(`/${id}/`));
   const scene = home ? 'home' : section?.id;
+  const immersive = location.pathname === '/intelligence/overview';
+  const calculatorComposition = location.pathname === '/drive/vehicle-calculator';
   const compactHeader = location.pathname === '/drive/stations' || location.pathname === '/intelligence/geography';
   const feature = features.find(({ path }) => matchPath(path, location.pathname));
   const workspace = Boolean(feature?.workspace) || location.pathname === '/intelligence/revenue';
@@ -110,6 +112,9 @@ export default function App() {
   });
   const run = useRef(0);
   const app = useRef<HTMLDivElement>(null);
+  const updateNavigation = useCallback((progress: number) => {
+    app.current?.querySelector<HTMLElement>('.home-navigation')?.style.setProperty('--home-progress', String(progress));
+  }, []);
   const lastWorkspaceScene = useRef<SceneId | undefined>(undefined);
   const settle = useCallback(() => {
     setIntro((current) => ({ ...current, playing: false }));
@@ -121,6 +126,7 @@ export default function App() {
     const leavingHome = !home && wasHome.current;
     wasHome.current = home;
     if (returningHome && !reduced && !introSeen()) {
+      updateNavigation(0);
       setIntro({ playing: true, run: ++run.current });
     }
     if (home) {
@@ -128,18 +134,18 @@ export default function App() {
       lastWorkspaceScene.current = undefined;
     }
     if ((home && reduced) || leavingHome) setIntro({ playing: false, run: null });
-  }, [home, reduced]);
+  }, [home, reduced, updateNavigation]);
 
   useLayoutEffect(() => {
-    if (!scene || reduced || !app.current) return;
+    if (!home || reduced || !app.current?.querySelector('.home-navigation[data-reveal=static]')) return;
     const context = gsap.context(() => {
-      gsap.from('[data-scene-reveal]', {
+      gsap.from('.home-navigation', {
         opacity: 0.82, y: 6, duration: cinematicTiming.reveal, stagger: 0.07,
         ease: 'power2.out', clearProps: 'opacity,transform',
       });
     }, app.current);
     return () => context.revert();
-  }, [reduced, scene]);
+  }, [reduced, home]);
 
   const previousPath = useRef(location.pathname);
   useLayoutEffect(() => {
@@ -155,6 +161,7 @@ export default function App() {
     if (playing) {
       setIntro({ playing: false, run: null });
     } else {
+      updateNavigation(0);
       setIntro({ playing: true, run: ++run.current });
       window.scrollTo(0, 0);
     }
@@ -162,10 +169,11 @@ export default function App() {
 
   return (
     <div ref={app} className={`app ${home ? 'app-home' : ''} ${workspace ? 'app-workspace' : ''}`}
-      data-section={scene} data-compact-header={compactHeader || undefined}>
+      data-section={scene} data-immersive={immersive || undefined}
+      data-calculator-composition={calculatorComposition || undefined} data-compact-header={compactHeader || undefined}>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
-        {scene && <SceneEngine id={scene} videoRun={home ? intro.run : null} reducedMotion={reduced} onSettle={settle} />}
+        {scene && <SceneEngine id={scene} videoRun={home ? intro.run : null} reducedMotion={reduced} immersive={immersive || calculatorComposition} onSettle={settle} onProgress={updateNavigation} />}
         <div className="site-bar">
           <Link to="/" className="wordmark" aria-label="ChargeIQ home"
             onPointerEnter={home ? undefined : () => prepareScene('home')}
@@ -191,11 +199,11 @@ export default function App() {
         )}
       </header>
       <PlanningProvider><Routes>
-        <Route index element={<Home />} />
+        <Route index element={<Home reveal={playing ? 'playback' : 'static'} />} />
         {features.map((item) => (
           <Route key={item.path} path={item.path} element={item.workspace
             ? <Suspense fallback={<main id="main" tabIndex={-1} className="workspace-main">Loading workspace…</main>}>
-                <WorkspaceEntrance key={item.path} scene={section?.id} lastScene={lastWorkspaceScene} reducedMotion={reduced}>
+                <WorkspaceEntrance key={item.path} scene={section?.id} lastScene={lastWorkspaceScene} reducedMotion={reduced} immersive={immersive || calculatorComposition}>
                   {item.path === '/drive/stations' ? <StationExplorer />
                     : item.path === '/drive/trips' ? <TripPlanner />
                       : item.path === '/drive/vehicle-calculator' ? <VehicleCalculator />
