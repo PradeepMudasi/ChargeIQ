@@ -123,9 +123,7 @@ export function groupDemand<T extends DemandAmount>(rows: T[], key: (row: T) => 
     const total = totals.get(label) ?? { sessions: null, energy: null };
     if (row.sessions !== null) total.sessions = (total.sessions ?? 0) + row.sessions;
     if (row.total_energy_kwh !== null) {
-      const [whole = '', fraction = ''] = row.total_energy_kwh.replace(/^-/, '').split('.');
-      const scaled = BigInt(whole + fraction.padEnd(12, '0'));
-      total.energy = (total.energy ?? 0n) + (row.total_energy_kwh.startsWith('-') ? -scaled : scaled);
+      total.energy = (total.energy ?? 0n) + parseFixedPoint(row.total_energy_kwh);
     }
     totals.set(label, total);
   }
@@ -133,6 +131,35 @@ export function groupDemand<T extends DemandAmount>(rows: T[], key: (row: T) => 
     label, sessions: total.sessions,
     total_energy_kwh: total.energy === null ? null : fixedPointLabel(total.energy),
   }));
+}
+
+function parseFixedPoint(value: string): bigint {
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(value);
+
+  if (!match) throw invalidArchive();
+
+  const [, sign, whole, fraction = '', exponent = '0'] = match;
+  const coefficient = BigInt(whole + fraction);
+
+  if (coefficient === 0n) return 0n;
+
+  const shift = 12 + Number(exponent) - fraction.length;
+
+  if (!Number.isSafeInteger(shift) || Math.abs(shift) > 34) {
+    throw invalidArchive();
+  }
+
+  const signed = sign === '-' ? -coefficient : coefficient;
+
+  if (shift >= 0) {
+    return signed * 10n ** BigInt(shift);
+  }
+
+  const divisor = 10n ** BigInt(-shift);
+
+  if (signed % divisor !== 0n) throw invalidArchive();
+
+  return signed / divisor;
 }
 
 function fixedPointLabel(value: bigint) {

@@ -61,4 +61,6 @@ Only exact free-price text and simple USD energy-only tariffs produce a cost est
 
 Default search bounds are three corridor groups, 30 records per group, 20 matrix candidates, four stops, 2,000 label expansions and four route validations. The configurable hard caps are four groups, 100 records per group, 24 candidates, six stops, 10,000 expansions and 12 validations. Candidate or validation limits can exclude otherwise feasible alternatives. A truncated AFDC response is detected via `total_results` and returned length. Grouping improves coverage within the budget. Paging beyond the supplied results remains unverified.
 
+When the Trip Planner reports both the station candidate and search limits, eligible stations were omitted from the matrix and unexpanded paths remained in the queue. If no itinerary passed road validation, the planner reports **Insufficient journey data**. A feasible itinerary may still exist among the omitted stations or paths.
+
 Charging estimates use constant consumption, efficiency and power. They omit taper, shared equipment load, weather, terrain, traffic changes, parking or session fees, and waiting time. Confirm station access and operating hours before using a handoff. Live verification of the new segmented routing and planning workflow remains pending.
